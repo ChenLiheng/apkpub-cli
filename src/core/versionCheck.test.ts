@@ -32,6 +32,12 @@ describe('checkVersion', () => {
     expect(() => checkVersion(makeApk(), undefined, 'huawei')).not.toThrow();
   });
 
+  it('市场不提供线上版本号时跳过校验', () => {
+    expect(() =>
+      checkVersion(makeApk({ versionCode: 1 }), makeMarket({ lastVersionCode: 0, versionUnavailable: true }), 'yyb'),
+    ).not.toThrow();
+  });
+
   it('版本号大于线上时通过', () => {
     expect(() => checkVersion(makeApk({ versionCode: 100 }), makeMarket({ lastVersionCode: 90 }), 'huawei')).not.toThrow();
   });

@@ -6,7 +6,7 @@
 [![Node.js](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](https://nodejs.org)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-APK 多市场分发 CLI 工具。支持将已签名的 APK 一键发布到华为、小米、OPPO、VIVO、荣耀应用市场，以及可配置的自定义上传渠道（阿里云 OSS / 通用 HTTP）。面向 CI/CD、本地命令行与 AI Agent（内置 MCP server）。
+APK 多市场分发 CLI 工具。支持将已签名的 APK 一键发布到华为、小米、OPPO、VIVO、荣耀、应用宝应用市场，以及可配置的自定义上传渠道（阿里云 OSS / 通用 HTTP）。面向 CI/CD、本地命令行与 AI Agent（内置 MCP server）。
 
 ## 安装
 
@@ -143,8 +143,16 @@ HTTP 上传示例：
 | 小米 | `mi`     | account, publicKey, privateKey |
 | OPPO | `oppo`   | client_id, client_secret       |
 | VIVO | `vivo`   | access_key, access_secret      |
+| 应用宝 | `yyb`  | user_id, access_secret, app_id |
 
-多渠道包文件名标识（默认）：HUAWEI / HONOR / MI / OPPO / VIVO
+多渠道包文件名标识（默认）：HUAWEI / HONOR / MI / OPPO / VIVO / YYB
+
+应用宝说明：
+
+- 在[腾讯应用开放平台](https://app.open.qq.com/p/home)「账号 → 账号管理 → API 发布接口」申请开通，获得 `access_secret`；`user_id` 须为主账号。
+- 只支持更新已上架的应用，首次发布须在后台手动完成。
+- 开放 API 不返回线上版本号，`status` 只显示审核状态，版本号由应用宝服务端校验。
+- APK 只含 64 位 so（arm64-v8a）时，需在渠道参数中设置 `apk64_only=true`。
 
 ## Agent / MCP 集成
 

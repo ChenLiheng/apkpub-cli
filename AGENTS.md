@@ -4,7 +4,7 @@
 
 ## 1. 项目定位
 
-`apkpub-cli` 是一个 **APK 多市场分发命令行工具**：一条命令把已签名的 APK 发布到华为 / 小米 / OPPO / VIVO / 荣耀应用市场，以及可配置的自定义上传渠道（阿里云 OSS / 通用 HTTP）。
+`apkpub-cli` 是一个 **APK 多市场分发命令行工具**：一条命令把已签名的 APK 发布到华为 / 小米 / OPPO / VIVO / 荣耀 / 应用宝应用市场，以及可配置的自定义上传渠道（阿里云 OSS / 通用 HTTP）。
 
 同时面向三类调用方设计：
 
@@ -51,7 +51,7 @@ src/
 ├── channels/            # 渠道实现（核心扩展点）
 │   ├── Channel.ts       # Channel 接口定义（所有渠道的契约）
 │   ├── registry.ts      # 渠道注册表 + 凭证元信息（describe 用）
-│   ├── huawei|honor|mi|oppo|vivo/  # 内置市场渠道
+│   ├── huawei|honor|mi|oppo|vivo|yyb/  # 内置市场渠道
 │   └── custom/          # 自定义渠道（oss.ts / http.ts）
 ├── config/              # 配置 schema（zod）与持久化（~/.apkpub）
 ├── secrets/resolver.ts  # 密钥解析（env / keychain / 加密 / 明文）

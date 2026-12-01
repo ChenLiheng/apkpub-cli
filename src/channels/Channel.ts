@@ -10,6 +10,8 @@ export interface MarketInfo {
   enableSubmit: boolean;
   lastVersionCode: number;
   lastVersionName: string;
+  /** 市场接口不提供线上版本号时为 true：跳过本地版本校验，由市场服务端校验 */
+  versionUnavailable?: boolean;
 }
 
 /** 上传结果 */

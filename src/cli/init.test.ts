@@ -26,6 +26,17 @@ const metas: ChannelMeta[] = [
       { name: 'fileNameIdentify', required: false },
     ],
   },
+  {
+    name: 'yyb',
+    label: '应用宝',
+    type: 'market',
+    fileNameIdentify: 'YYB',
+    credentialFields: [
+      { name: 'user_id', required: true },
+      { name: 'apk64_only', required: false },
+      { name: 'fileNameIdentify', required: false },
+    ],
+  },
 ];
 
 describe('buildMarketChannelConfigs', () => {
@@ -42,6 +53,14 @@ describe('buildMarketChannelConfigs', () => {
           { name: 'fileNameIdentify', value: 'HUAWEI' },
         ],
       },
+    ]);
+  });
+
+  it('可选凭证字段不生成环境变量占位符', () => {
+    const [yyb] = buildMarketChannelConfigs(metas, ['yyb']);
+    expect(yyb.type === 'market' && yyb.params).toEqual([
+      { name: 'user_id', value: '${YYB_USER_ID}' },
+      { name: 'fileNameIdentify', value: 'YYB' },
     ]);
   });
 

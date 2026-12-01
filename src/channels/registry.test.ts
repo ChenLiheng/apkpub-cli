@@ -22,9 +22,9 @@ function configWith(channels: AppConfig['channels']): AppConfig {
 }
 
 describe('getBuiltinChannels', () => {
-  it('应包含五大内置市场渠道', () => {
+  it('应包含全部内置市场渠道', () => {
     const names = getBuiltinChannels().map((c) => c.name).sort();
-    expect(names).toEqual(['honor', 'huawei', 'mi', 'oppo', 'vivo']);
+    expect(names).toEqual(['honor', 'huawei', 'mi', 'oppo', 'vivo', 'yyb']);
   });
 });
 

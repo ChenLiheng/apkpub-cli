@@ -27,8 +27,9 @@ export function registerStatusCommand(program: Command): void {
                   name: r.name,
                   label: r.label,
                   state: r.state?.reviewState ?? 'unknown',
-                  versionCode: r.state?.lastVersionCode,
-                  versionName: r.state?.lastVersionName,
+                  // 市场不提供线上版本号时不输出版本字段，避免误读为 0
+                  versionCode: r.state?.versionUnavailable ? undefined : r.state?.lastVersionCode,
+                  versionName: r.state?.versionUnavailable ? undefined : r.state?.lastVersionName,
                 }
               : { name: r.name, label: r.label, error: r.error?.message },
         );

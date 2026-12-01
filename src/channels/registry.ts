@@ -5,6 +5,7 @@ import { honorChannel } from './honor/index.js';
 import { miChannel } from './mi/index.js';
 import { oppoChannel } from './oppo/index.js';
 import { vivoChannel } from './vivo/index.js';
+import { yybChannel } from './yyb/index.js';
 import { createCustomChannel } from './custom/index.js';
 import { ApkpubError, ErrorCode } from '../errors/ApkpubError.js';
 
@@ -15,6 +16,7 @@ const BUILTIN_MARKET_CHANNELS: Channel[] = [
   miChannel,
   oppoChannel,
   vivoChannel,
+  yybChannel,
 ];
 
 /** 获取所有内置市场渠道 */
@@ -93,6 +95,12 @@ const MARKET_CREDENTIALS: Record<string, ChannelMeta['credentialFields']> = {
   vivo: [
     { name: 'access_key', required: true, description: 'VIVO API Access Key' },
     { name: 'access_secret', required: true, description: 'VIVO API Access Secret' },
+  ],
+  yyb: [
+    { name: 'user_id', required: true, description: '腾讯应用开放平台主账号 user_id' },
+    { name: 'access_secret', required: true, description: '账号管理 → API 发布接口 申请开通后分配的密钥' },
+    { name: 'app_id', required: true, description: '应用宝 app_id（首发须在后台手动完成）' },
+    { name: 'apk64_only', required: false, description: '仅含 64 位 so 的包设为 true，按 64 位包提交' },
   ],
 };
 
