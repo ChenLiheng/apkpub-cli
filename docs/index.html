@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>apkpub-cli — 一条命令发布 APK 到各大应用市场</title>
-<meta name="description" content="apkpub-cli：把已签名的 APK 并行发布到华为、荣耀、小米、OPPO、VIVO 和自定义 OSS / HTTP 渠道。支持本地终端、CI/CD 与 AI Agent（MCP）。">
+<meta name="description" content="apkpub-cli：把已签名的 APK 并行发布到华为、荣耀、小米、OPPO、VIVO、应用宝和自定义 OSS / HTTP 渠道。支持本地终端、CI/CD 与 AI Agent（MCP）。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -324,7 +324,7 @@ footer{background:var(--board);color:var(--board-mute);border-top:1px solid var(
           </div>
         </div>
         <div class="targets" aria-label="支持的渠道">
-          <small>支持</small><span>华为</span><i></i><span>荣耀</span><i></i><span>小米</span><i></i><span>OPPO</span><i></i><span>VIVO</span><i></i><span>阿里云 OSS</span><i></i><span>HTTP</span>
+          <small>支持</small><span>华为</span><i></i><span>荣耀</span><i></i><span>小米</span><i></i><span>OPPO</span><i></i><span>VIVO</span><i></i><span>应用宝</span><i></i><span>阿里云 OSS</span><i></i><span>HTTP</span>
         </div>
       </div>
 
@@ -482,6 +482,7 @@ footer{background:var(--board);color:var(--board-mute);border-top:1px solid var(
         <div class="chan"><strong>小米</strong><code>mi</code><span class="cred">account · publicKey · privateKey</span><span class="tag">MI</span></div>
         <div class="chan"><strong>OPPO</strong><code>oppo</code><span class="cred">client_id · client_secret</span><span class="tag">OPPO</span></div>
         <div class="chan"><strong>VIVO</strong><code>vivo</code><span class="cred">access_key · access_secret</span><span class="tag">VIVO</span></div>
+        <div class="chan"><strong>应用宝</strong><code>yyb</code><span class="cred">user_id · access_secret · app_id</span><span class="tag">YYB</span></div>
         <div class="chan custom"><strong>自定义</strong><code>oss / http</code><span class="cred">阿里云 OSS（STS 鉴权）或任意 HTTP PUT / POST 上传地址，路径与下载链接通过模板配置</span><span class="tag">仅需配置</span></div>
       </div>
     </div>

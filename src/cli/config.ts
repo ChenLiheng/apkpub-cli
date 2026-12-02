@@ -54,7 +54,7 @@ export function registerConfigCommand(program: Command): void {
   config
     .command('set <appId>')
     .description('设置指定渠道的开关或参数')
-    .requiredOption('--channel <name>', '目标渠道名称（如 huawei / honor / mi / oppo / vivo）')
+    .requiredOption('--channel <name>', '目标渠道名称（如 huawei / honor / mi / oppo / vivo / yyb）')
     .option('--enable <bool>', '启用或禁用该渠道（true/false）')
     .option(
       '--param <key=value>',

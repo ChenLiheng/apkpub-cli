@@ -36,7 +36,7 @@ src/
 ├── bin/        CLI 入口
 ├── cli/        各子命令（薄层，解析参数后调用 core）
 ├── core/       分发编排、版本校验、结果聚合
-├── channels/   渠道抽象与各市场实现（huawei/honor/mi/oppo/vivo/custom）
+├── channels/   渠道抽象与各市场实现（huawei/honor/mi/oppo/vivo/yyb/custom）
 ├── config/     配置 schema 与持久化
 ├── secrets/    分层密钥解析
 ├── signers/    RSA / HMAC / MD5 签名工具

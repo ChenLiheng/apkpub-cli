@@ -21,12 +21,15 @@ export function buildMarketChannelConfigs(metas: ChannelMeta[], selectedChannels
       name: meta.name,
       type: 'market',
       enable: true,
-      params: meta.credentialFields.map((field) => ({
-        name: field.name,
-        value: field.name === 'fileNameIdentify'
-          ? meta.fileNameIdentify
-          : `\${${envVarName(meta.name, field.name)}}`,
-      })),
+      // 可选凭证字段（如应用宝 apk64_only）不生成占位符，避免未设置环境变量时解析失败
+      params: meta.credentialFields
+        .filter((field) => field.required || field.name === 'fileNameIdentify')
+        .map((field) => ({
+          name: field.name,
+          value: field.name === 'fileNameIdentify'
+            ? meta.fileNameIdentify
+            : `\${${envVarName(meta.name, field.name)}}`,
+        })),
     }));
 }
 

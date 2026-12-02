@@ -1,7 +1,7 @@
 ---
 name: using-apkpub-cli
 description: >-
-  使用 apkpub 命令行工具将已签名 APK 发布到华为、荣耀、小米、OPPO、VIVO
+  使用 apkpub 命令行工具将已签名 APK 发布到华为、荣耀、小米、OPPO、VIVO、应用宝
   应用市场及自定义 OSS/HTTP 渠道，并查询审核状态、解析 APK、体检配置。当用户要发布
   APK、上架应用市场、多渠道分发，或提到 apkpub、查询市场审核状态、解析 APK 信息时使用。
 ---
@@ -131,7 +131,7 @@ apkpub config set com.example.app --channel oppo --enable true \
 
 ### status / doctor
 
-- `status`：`{ "ok": bool, "results": [{ "name", "label", "state", "versionCode", "versionName", "error"? }] }`，`state` 为 `online` / `reviewing` / `rejected` / `unknown`，自定义渠道为 `n/a`。
+- `status`：`{ "ok": bool, "results": [{ "name", "label", "state", "versionCode", "versionName", "error"? }] }`，`state` 为 `online` / `reviewing` / `rejected` / `unknown`，自定义渠道为 `n/a`。市场不提供线上版本号时（如应用宝）不输出 `versionCode` / `versionName`。
 - `doctor`：`{ "ok": bool, "app": "...", "checks": [{ "channel", "ok", "message" }] }`。
 
 ## 错误码处理
@@ -171,8 +171,11 @@ apkpub config set com.example.app --channel oppo --enable true \
 | 小米 | `mi` | account, publicKey, privateKey | `MI_ACCOUNT`, `MI_PUBLICKEY`, `MI_PRIVATEKEY` |
 | OPPO | `oppo` | client_id, client_secret | `OPPO_CLIENT_ID`, `OPPO_CLIENT_SECRET` |
 | VIVO | `vivo` | access_key, access_secret | `VIVO_ACCESS_KEY`, `VIVO_ACCESS_SECRET` |
+| 应用宝 | `yyb` | user_id, access_secret, app_id（可选 apk64_only） | `YYB_USER_ID`, `YYB_ACCESS_SECRET`, `YYB_APP_ID` |
 
-多渠道包目录模式下，默认文件名标识：`HUAWEI` / `HONOR` / `MI` / `OPPO` / `VIVO`（不区分大小写，可用 `fileNameIdentify` 参数覆盖）。
+应用宝注意：只支持更新已上架应用（首发须在开放平台手动完成）；开放 API 不返回线上版本号，`status` 不输出版本字段，版本号校验由应用宝服务端完成；审核中时不能再次提交；APK 只含 64 位 so 时需设 `apk64_only=true`。
+
+多渠道包目录模式下，默认文件名标识：`HUAWEI` / `HONOR` / `MI` / `OPPO` / `VIVO` / `YYB`（不区分大小写，可用 `fileNameIdentify` 参数覆盖）。
 
 ## 密钥提供方式
 

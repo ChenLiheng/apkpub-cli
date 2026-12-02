@@ -93,7 +93,11 @@ export class Dispatcher {
             logger.debug(
               channel.name,
               marketState
-                ? `线上状态 ${marketState.reviewState}，版本 ${marketState.lastVersionName}(${marketState.lastVersionCode})`
+                ? `线上状态 ${marketState.reviewState}，版本 ${
+                    marketState.versionUnavailable
+                      ? '未知（由市场服务端校验）'
+                      : `${marketState.lastVersionName}(${marketState.lastVersionCode})`
+                  }`
                 : '未返回线上状态',
             );
             checkVersion(apkInfo, marketState, channel.name);
