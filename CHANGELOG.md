@@ -7,6 +7,8 @@
 
 ## [未发布]
 
+## [0.1.1] - 2026-12-02
+
 ### 新增
 
 - 新增应用宝（`yyb`）市场渠道：通过腾讯应用开放平台 API 发布接口更新已上架应用，支持查询审核状态、审核中拦截重复提交，以及 64 位单包提交（`apk64_only`）
@@ -92,7 +94,8 @@
 - MCP server 模式，向 Agent 暴露 `publish/status/info/doctor` 工具
 - 安全：输出脱敏、SSRF 防护、模板路径穿越防护、配置文件权限校验
 
-[未发布]: https://github.com/ChenLiheng/apkpub-cli/compare/v0.1.0...HEAD
+[未发布]: https://github.com/ChenLiheng/apkpub-cli/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/ChenLiheng/apkpub-cli/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ChenLiheng/apkpub-cli/releases/tag/v0.1.0
 [0.0.7]: https://www.npmjs.com/package/apkpub-cli/v/0.0.7
 [0.0.1]: https://github.com/ChenLiheng/apkpub-cli/releases/tag/v0.0.1
