@@ -7,6 +7,8 @@
 
 ## [未发布]
 
+## [0.1.2] - 2026-12-30
+
 ### 变更
 
 - **渠道校验收紧**：配置中渠道名称去除首尾空白后必须非空且唯一，目录模式禁止空白文件名标识，发布拒绝空列表、空名称和重复目标。全量操作遇到未知的启用市场时报错，仍可显式选择有效渠道。
@@ -110,7 +112,8 @@
 - MCP server 模式，向 Agent 暴露 `publish/status/info/doctor` 工具
 - 安全：输出脱敏、SSRF 防护、模板路径穿越防护、配置文件权限校验
 
-[未发布]: https://github.com/ChenLiheng/apkpub-cli/compare/v0.1.1...HEAD
+[未发布]: https://github.com/ChenLiheng/apkpub-cli/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/ChenLiheng/apkpub-cli/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ChenLiheng/apkpub-cli/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ChenLiheng/apkpub-cli/releases/tag/v0.1.0
 [0.0.7]: https://www.npmjs.com/package/apkpub-cli/v/0.0.7
