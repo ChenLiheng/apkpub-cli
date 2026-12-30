@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isSensitiveKey } from '../utils/redaction.js';
+import { isSensitiveHeader, isSensitiveKey } from '../utils/redaction.js';
 
 export const CURRENT_SCHEMA_VERSION = 1;
 
@@ -142,7 +142,7 @@ export function stripSecrets(config: AppConfig): AppConfig {
       }
       if (ch.headers) {
         for (const key of Object.keys(ch.headers)) {
-          if (isSensitiveKey(key)) ch.headers[key] = '';
+          if (isSensitiveHeader(key)) ch.headers[key] = '';
         }
       }
     }

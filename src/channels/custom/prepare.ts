@@ -51,6 +51,7 @@ export function checkCustomConfig(
   },
 ) {
   const objectKey = renderTemplate(config.objectKeyTemplate, values);
+  if (config.uploadType === 'oss' && !objectKey.trim()) invalid('OSS 对象名称不能为空');
   const context = { ...values, objectKey };
   const downloadUrl = renderTemplate(config.downloadUrlTemplate, context);
   validateDownloadUrl(downloadUrl);

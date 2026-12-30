@@ -23,6 +23,11 @@ export function isSensitiveKey(key: string): boolean {
   return SENSITIVE_KEYS.some((k) => lower.includes(k.replace(/[-_]/g, '')));
 }
 
+/** 只在请求头中匹配独立的认证字段，避免将 X-Author 等普通字段误判为密钥 */
+export function isSensitiveHeader(name: string): boolean {
+  return isSensitiveKey(name) || /(?:^|[-_])(?:auth|sign|signature|credentials?)(?:[-_]|$)/i.test(name.trim());
+}
+
 /** 递归脱敏对象 */
 export function redact<T>(value: T): T {
   if (value === null || value === undefined) return value;

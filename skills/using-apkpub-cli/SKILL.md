@@ -203,5 +203,5 @@ apkpub config set com.example.app --channel oppo --enable true \
 ## 注意事项
 
 - 发布前确保 APK 已签名，且 `info` 输出的包名与 `--app` 一致。
-- 自定义渠道的上传地址禁止指向内网（SSRF 防护）。下载地址须为非空相对路径或 HTTP/HTTPS 地址。模板占位符拼写错误会导致预检失败。
+- 自定义渠道的上传地址禁止指向内网（SSRF 防护）。OSS 对象名称渲染后不能仅含空白或为空。下载地址须为非空相对路径或 HTTP/HTTPS 地址。模板占位符拼写错误会导致预检失败。
 - 用户中途要求取消时，向进程发送 SIGINT（Ctrl+C）会取消进行中的上传；已提交到市场的渠道无法撤回。

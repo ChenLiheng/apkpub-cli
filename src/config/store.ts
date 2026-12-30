@@ -57,10 +57,10 @@ function configPath(applicationId: string, debug = false): string {
 
 /** 保存应用配置 */
 export async function saveConfig(config: AppConfig, debug = false): Promise<void> {
+  const validated = validateConfig(config);
   await ensureConfigDirs(debug);
-  const filePath = configPath(config.applicationId, debug);
-  validateConfig(config);
-  const content = JSON.stringify(config, null, 2);
+  const filePath = configPath(validated.applicationId, debug);
+  const content = JSON.stringify(validated, null, 2);
   const temporary = path.join(getAppsDir(debug), `.${randomUUID()}.tmp`);
   try {
     await writeFile(temporary, content, { mode: 0o600, flag: 'wx' });

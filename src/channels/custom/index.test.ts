@@ -84,6 +84,28 @@ describe('自定义渠道模板预检', () => {
     expect(() => createCustomChannel({ ...config, ...overrides }).preflight!(ctx)).toThrow(/占位符/);
   });
 
+  it.each(['', '   '])('体检和发布预检拒绝空白 OSS 对象名 %j', async (objectKeyTemplate) => {
+    const channel = createCustomChannel({
+      ...config, objectKeyTemplate, downloadUrlTemplate: 'https://example.com/app.apk',
+    });
+    await expect(channel.validateCredentials!({})).rejects.toThrow(/OSS 对象名称不能为空/);
+    expect(() => channel.preflight!(ctx)).toThrow(/OSS 对象名称不能为空/);
+  });
+
+  it('按实际 APK 渲染后再次检查 OSS 对象名称', () => {
+    const channel = createCustomChannel({ ...config, objectKeyTemplate: '{versionName}' });
+    expect(() => channel.preflight!({ ...ctx, apkInfo: { ...ctx.apkInfo, versionName: ' ' } }))
+      .toThrow(/OSS 对象名称不能为空/);
+  });
+
+  it('HTTP 直传允许不使用对象名称', async () => {
+    const channel = createCustomChannel({
+      ...config, uploadType: 'http', objectKeyTemplate: '', uploadUrl: 'https://example.com/upload',
+    });
+    await expect(channel.validateCredentials!({})).resolves.toBeUndefined();
+    expect(() => channel.preflight!(ctx)).not.toThrow();
+  });
+
   it('使用解析后的 OSS 凭证检查空白密钥', async () => {
     const channel = createCustomChannel(config);
     const resolved = { auth: { mode: 'ak', accessKeyId: 'id', accessKeySecret: ' ' } };
