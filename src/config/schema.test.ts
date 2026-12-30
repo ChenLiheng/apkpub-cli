@@ -168,3 +168,23 @@ describe('stripSecrets', () => {
     expect(params.client_secret).toBe('top-secret');
   });
 });
+
+it('拒绝重复渠道名，包括停用的同名配置', () => {
+  const config = baseConfig();
+  config.channels.push({ ...config.channels[0], enable: false });
+  expect(() => migrateConfig(config)).toThrow(/渠道名称不能重复/);
+});
+
+it('默认导出移除 URL 凭证，保留模板和原配置', () => {
+  const config = baseConfig();
+  const url = 'https://user:DUMMY@example.com/{objectKey}?token=DUMMY&X-Amz-Signature=DUMMY#DUMMY';
+  config.channels.push({
+    type: 'custom', name: 'oss', enable: true, params: [], uploadType: 'oss', endpoint: url,
+    auth: { mode: 'sts', stsTokenUrl: url, signKey: 'DUMMY', contextB: '{}' },
+    uploadUrl: url, objectKeyTemplate: '{fileName}', downloadUrlTemplate: url,
+  });
+  const output = JSON.stringify(stripSecrets(config));
+  expect(output).not.toContain('DUMMY');
+  expect(output).toContain('https://example.com/{objectKey}');
+  expect(JSON.stringify(config)).toContain('DUMMY');
+});

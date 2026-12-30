@@ -33,7 +33,7 @@ export function sanitizePath(path: string): string {
   if (normalized.includes('..') || normalized.startsWith('/')) {
     throw new ApkpubError({
       code: ErrorCode.INVALID_ARGUMENT,
-      message: `路径模板包含非法字符: ${path}`,
+      message: '路径模板包含非法字符，不能包含 .. 或以 / 开头',
       retryable: false,
     });
   }

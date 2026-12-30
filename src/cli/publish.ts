@@ -79,7 +79,7 @@ export function registerPublishCommand(program: Command): void {
     .description('发布 APK 到指定渠道')
     .requiredOption('--app <id>', '应用包名')
     .requiredOption('--apk <path>', 'APK 文件或目录路径')
-    .option('--channels <names>', '渠道列表，逗号分隔', (v: string) => v.split(',').map((s) => s.trim()))
+    .option('--channels <names>', '渠道列表，逗号分隔，不能为空或重复', (v: string) => v.split(',').map((s) => s.trim()))
     .option('--desc <text>', '更新描述')
     .option('--parallel [n]', '并行上传数', '1')
     .option('--dry-run', '仅预检，不实际上传')

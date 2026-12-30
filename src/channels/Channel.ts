@@ -49,6 +49,8 @@ export interface Channel {
     config: Record<string, unknown>,
     options?: MarketStateOptions,
   ): Promise<MarketInfo | undefined>;
+  /** 使用实际 APK 元数据执行无副作用的发布预检 */
+  preflight?(ctx: Pick<UploadContext, 'apkInfo' | 'filePath' | 'config'>): void;
   upload(ctx: UploadContext): Promise<UploadResult>;
   /** 预检凭证（doctor 用） */
   validateCredentials?(config: Record<string, unknown>): Promise<void>;

@@ -1,5 +1,6 @@
 import { customChannelConfigSchema, type CustomChannelConfig } from '../../config/schema.js';
 import type { Channel } from '../Channel.js';
+import { checkCustomConfig, prepareCustomUpload } from './prepare.js';
 import { uploadToOss } from './oss.js';
 import { uploadToHttp } from './http.js';
 
@@ -24,6 +25,9 @@ export function createCustomChannel(config: CustomChannelConfig): Channel {
     type: 'custom',
     fileNameIdentify: config.fileNameIdentify ?? config.name,
     credentialSchema: customChannelConfigSchema,
+    preflight(ctx) {
+      prepareCustomUpload(ctx, mergeResolvedConfig(config, ctx.config));
+    },
     async upload(ctx) {
       const effective = mergeResolvedConfig(config, ctx.config);
       if (effective.uploadType === 'oss') {
@@ -31,9 +35,8 @@ export function createCustomChannel(config: CustomChannelConfig): Channel {
       }
       return uploadToHttp(ctx, effective);
     },
-    async validateCredentials() {
-      // 自定义渠道预检：校验必填字段
-      customChannelConfigSchema.parse(config);
+    async validateCredentials(resolved) {
+      checkCustomConfig(mergeResolvedConfig(config, resolved));
     },
   };
 }

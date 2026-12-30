@@ -52,6 +52,9 @@ export interface DispatchOptions {
 export class Dispatcher {
   async dispatch(options: DispatchOptions): Promise<PublishResult> {
     const { appConfig, channels, apkPath, updateDesc, dryRun, parallel = 1, signal } = options;
+    if (new Set(channels.map((channel) => channel.name)).size !== channels.length) {
+      throw new ApkpubError({ code: ErrorCode.INVALID_ARGUMENT, message: '发布渠道重复', retryable: false });
+    }
     const limit = pLimit(Math.max(1, parallel));
     const cachedParseApk = createCachedParser();
 
@@ -105,6 +108,7 @@ export class Dispatcher {
           }
 
           if (dryRun) {
+            channel.preflight?.({ apkInfo, filePath: launcher.getFilePath(), config: launcher.getConfig() });
             logger.info(channel.name, `[dry-run] 预检通过，将上传 ${apkInfo.versionName}(${apkInfo.versionCode})`);
             return { name: channel.name, label: channel.label, status: 'dry_run' };
           }
@@ -141,6 +145,7 @@ export class Dispatcher {
           };
         } catch (err) {
           logger.error(channel.name, err instanceof Error ? err.message : String(err));
+          if (dryRun) return channelResultFromError(channel.name, channel.label, err);
           await writeAuditLog({
             action: 'publish',
             appId: appConfig.applicationId,

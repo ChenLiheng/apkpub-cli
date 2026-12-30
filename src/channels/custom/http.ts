@@ -1,39 +1,15 @@
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import path from 'node:path';
 import FormData from 'form-data';
 import type { CustomChannelConfig } from '../../config/schema.js';
 import { ApkpubError, ErrorCode } from '../../errors/ApkpubError.js';
 import { assertSafeUrlAsync, createHttpClient } from '../../utils/http.js';
-import { renderTemplate } from '../../utils/template.js';
+import { prepareCustomUpload } from './prepare.js';
 import type { UploadContext, UploadResult } from '../Channel.js';
 
 /** HTTP 上传 */
 export async function uploadToHttp(ctx: UploadContext, config: CustomChannelConfig): Promise<UploadResult> {
-  if (!config.uploadUrl) {
-    throw new ApkpubError({
-      code: ErrorCode.CONFIG_INVALID,
-      message: 'HTTP 渠道需要配置 uploadUrl',
-      retryable: false,
-    });
-  }
-
-  const fileName = path.basename(ctx.filePath);
-  const objectKey = renderTemplate(config.objectKeyTemplate, {
-    appId: ctx.apkInfo.applicationId,
-    versionName: ctx.apkInfo.versionName,
-    versionCode: ctx.apkInfo.versionCode,
-    fileName,
-  });
-
-  const uploadUrl = renderTemplate(config.uploadUrl, {
-    appId: ctx.apkInfo.applicationId,
-    versionName: ctx.apkInfo.versionName,
-    versionCode: ctx.apkInfo.versionCode,
-    fileName,
-    objectKey,
-  });
-
+  const { fileName, uploadUrl, downloadUrl } = prepareCustomUpload(ctx, config);
   await assertSafeUrlAsync(uploadUrl, '上传地址', { allowHttp: true, warnOnHttp: true });
   const client = createHttpClient({ timeout: 300_000 });
   const method = config.method ?? 'PUT';
@@ -74,14 +50,6 @@ export async function uploadToHttp(ctx: UploadContext, config: CustomChannelConf
     });
     checkUploadResponse(response.status);
   }
-
-  const downloadUrl = renderTemplate(config.downloadUrlTemplate, {
-    appId: ctx.apkInfo.applicationId,
-    versionName: ctx.apkInfo.versionName,
-    versionCode: ctx.apkInfo.versionCode,
-    fileName,
-    objectKey,
-  });
 
   ctx.onProgress({ step: 'done', percent: 100 });
   return { downloadUrl, message: '上传成功' };

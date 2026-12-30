@@ -48,6 +48,16 @@ export function resolveChannels(
 ): Channel[] {
   const all = loadChannelsFromConfig(appConfig);
   if (!channelNames || channelNames.length === 0) {
+    const unknown = appConfig.channels.find((ch) =>
+      ch.enable && ch.type === 'market' && !BUILTIN_MARKET_CHANNELS.some((builtin) => builtin.name === ch.name),
+    );
+    if (unknown) {
+      throw new ApkpubError({
+        code: ErrorCode.CHANNEL_NOT_FOUND,
+        message: `配置中启用了未知市场渠道 "${unknown.name}"`,
+        retryable: false,
+      });
+    }
     return all;
   }
   const resolved: Channel[] = [];

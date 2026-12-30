@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mergeResolvedConfig } from './index.js';
+import { createCustomChannel, mergeResolvedConfig } from './index.js';
 import type { CustomChannelConfig } from '../../config/schema.js';
 
 const config: CustomChannelConfig = {
@@ -32,4 +32,23 @@ describe('mergeResolvedConfig', () => {
     expect(merged.auth).toEqual(config.auth);
     expect(merged.headers).toEqual(config.headers);
   });
+});
+
+it.each([
+  { endpoint: undefined }, { bucket: '' }, { auth: undefined },
+  { uploadType: 'http' as const, uploadUrl: ' ' },
+])('体检拒绝缺少必填项的渠道 %o', async (overrides) => {
+  const channel = createCustomChannel({ ...config, ...overrides });
+  await expect(channel.validateCredentials!({})).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
+});
+
+it('OSS 下载模板错误时不进入上传阶段', async () => {
+  const channel = createCustomChannel({ ...config, downloadUrlTemplate: '../{objectKey}' });
+  const steps: string[] = [];
+  await expect(channel.upload({
+    apkInfo: { applicationId: 'app', versionCode: 1, versionName: '1', size: 1, filePath: 'app.apk' },
+    filePath: 'app.apk', desc: '更新', signal: new AbortController().signal, config: {},
+    onProgress: ({ step }) => steps.push(step),
+  })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+  expect(steps).not.toContain('uploading');
 });

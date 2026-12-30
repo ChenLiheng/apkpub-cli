@@ -25,6 +25,14 @@ export function preparePublishInputs(
       retryable: false,
     });
   }
+  const names = options.channels;
+  if (names && (!names.length || names.some((name) => !name.trim()) || new Set(names).size !== names.length)) {
+    throw new ApkpubError({
+      code: ErrorCode.INVALID_ARGUMENT,
+      message: '发布渠道列表不能为空，渠道名称不能为空或重复',
+      retryable: false,
+    });
+  }
   const channels = resolveChannels(appConfig, options.channels);
   if (channels.length === 0) {
     throw new ApkpubError({

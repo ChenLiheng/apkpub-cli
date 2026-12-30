@@ -1,11 +1,10 @@
 import OSS from 'ali-oss';
-import path from 'node:path';
 import type { CustomChannelConfig } from '../../config/schema.js';
 import { ApkpubError, ErrorCode } from '../../errors/ApkpubError.js';
 import { md5Sign } from '../../signers/md5.js';
 import { resolveSecret } from '../../secrets/resolver.js';
 import { assertSafeUrl, assertSafeUrlAsync, createHttpClient } from '../../utils/http.js';
-import { renderTemplate } from '../../utils/template.js';
+import { prepareCustomUpload } from './prepare.js';
 import type { UploadContext, UploadResult } from '../Channel.js';
 
 interface StsToken {
@@ -113,14 +112,7 @@ function extractRegion(endpoint: string): string {
 /** OSS 上传 */
 export async function uploadToOss(ctx: UploadContext, config: CustomChannelConfig): Promise<UploadResult> {
   ctx.onProgress({ step: 'connecting' });
-  const fileName = path.basename(ctx.filePath);
-  const objectKey = renderTemplate(config.objectKeyTemplate, {
-    appId: ctx.apkInfo.applicationId,
-    versionName: ctx.apkInfo.versionName,
-    versionCode: ctx.apkInfo.versionCode,
-    fileName,
-  });
-
+  const { objectKey, downloadUrl } = prepareCustomUpload(ctx, config);
   const client = await createOssClient(config);
   ctx.onProgress({ step: 'uploading', percent: 0 });
 
@@ -141,14 +133,6 @@ export async function uploadToOss(ctx: UploadContext, config: CustomChannelConfi
   } finally {
     ctx.signal.removeEventListener('abort', onAbort);
   }
-
-  const downloadUrl = renderTemplate(config.downloadUrlTemplate, {
-    appId: ctx.apkInfo.applicationId,
-    versionName: ctx.apkInfo.versionName,
-    versionCode: ctx.apkInfo.versionCode,
-    fileName,
-    objectKey,
-  });
 
   ctx.onProgress({ step: 'done', percent: 100 });
   return { downloadUrl, message: '上传成功' };

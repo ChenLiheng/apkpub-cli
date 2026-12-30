@@ -69,7 +69,10 @@ export const appConfigSchema = z.object({
   applicationId: z.string(),
   createTime: z.number(),
   enableChannel: z.boolean().default(true),
-  channels: z.array(channelConfigSchema).default([]),
+  channels: z.array(channelConfigSchema).refine(
+    (channels) => new Set(channels.map((channel) => channel.name)).size === channels.length,
+    '渠道名称不能重复',
+  ).default([]),
   extension: extensionSchema.default({}),
 });
 
@@ -97,23 +100,38 @@ export function migrateConfig(raw: unknown): AppConfig {
   return appConfigSchema.parse(obj);
 }
 
+/** 保留路径中的模板和编码，去掉用户信息、查询串和片段，兼容无参数名的签名 */
+function stripUrl(value: string): string {
+  return value.split(/[?#]/, 1)[0].replace(/^(\s*(?:https?:)?\/\/)[^/]*@/i, '$1');
+}
+
 /** 剥离敏感字段用于导出 */
 export function stripSecrets(config: AppConfig): AppConfig {
   const stripped = structuredClone(config);
+  const urls = stripped.extension.urls;
+  if (urls) {
+    for (const key of Object.keys(urls)) urls[key] = stripUrl(urls[key]);
+  }
   for (const ch of stripped.channels) {
     if ('params' in ch) {
       for (const p of ch.params) {
         if (isSensitiveKey(p.name)) {
           p.value = '';
+        } else if (/^\s*https?:\/\//i.test(p.value)) {
+          p.value = stripUrl(p.value);
         }
       }
     }
     if (ch.type === 'custom') {
+      if (ch.uploadUrl) ch.uploadUrl = stripUrl(ch.uploadUrl);
+      if (ch.downloadUrlTemplate) ch.downloadUrlTemplate = stripUrl(ch.downloadUrlTemplate);
+      if (ch.endpoint) ch.endpoint = stripUrl(ch.endpoint);
       if (ch.auth) {
         if (ch.auth.mode === 'ak') {
           ch.auth.accessKeyId = '';
           ch.auth.accessKeySecret = '';
         } else {
+          ch.auth.stsTokenUrl = stripUrl(ch.auth.stsTokenUrl);
           ch.auth.signKey = '';
         }
       }

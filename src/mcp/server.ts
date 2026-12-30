@@ -79,7 +79,7 @@ export function buildMcpTools(): {
         properties: {
           app: { type: 'string', description: '应用包名' },
           apk: { type: 'string', description: 'APK 文件或目录路径' },
-          channels: { type: 'array', items: { type: 'string' }, description: '渠道列表' },
+          channels: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string', minLength: 1 }, description: '省略时发布到全部启用渠道' },
           desc: { type: 'string', description: '更新描述' },
           dryRun: { type: 'boolean', description: '仅预检' },
           parallel: { type: 'number', description: '并行数' },
