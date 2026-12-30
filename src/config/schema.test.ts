@@ -168,3 +168,61 @@ describe('stripSecrets', () => {
     expect(params.client_secret).toBe('top-secret');
   });
 });
+
+it('拒绝重复渠道名，包括停用的同名配置', () => {
+  const config = baseConfig();
+  config.channels.push({ ...config.channels[0], enable: false });
+  expect(() => migrateConfig(config)).toThrow(/渠道名称不能重复/);
+});
+
+it('默认导出移除 URL 凭证，保留模板和原配置', () => {
+  const config = baseConfig();
+  const url = 'https://user:DUMMY@example.com/{objectKey}?token=DUMMY&X-Amz-Signature=DUMMY#DUMMY';
+  config.channels.push({
+    type: 'custom', name: 'oss', enable: true, params: [], uploadType: 'oss', endpoint: url,
+    auth: { mode: 'sts', stsTokenUrl: url, signKey: 'DUMMY', contextB: '{}' },
+    uploadUrl: url, objectKeyTemplate: '{fileName}', downloadUrlTemplate: url,
+  });
+  const output = JSON.stringify(stripSecrets(config));
+  expect(output).not.toContain('DUMMY');
+  expect(output).toContain('https://example.com/{objectKey}');
+  expect(JSON.stringify(config)).toContain('DUMMY');
+});
+
+describe('渠道标识与 OSS 地址', () => {
+  const custom = {
+    type: 'custom' as const, name: 'cdn', enable: true, params: [], uploadType: 'oss' as const,
+    objectKeyTemplate: '{fileName}', downloadUrlTemplate: '{objectKey}',
+  };
+
+  it.each(['', '   '])('拒绝空白市场名、自定义渠道名和显式文件标识 %j', (name) => {
+    const config = baseConfig();
+    for (const channel of [
+      { ...config.channels[0], name }, { ...custom, name }, { ...custom, fileNameIdentify: name },
+    ]) {
+      expect(() => migrateConfig({ ...config, channels: [channel] })).toThrow();
+    }
+  });
+
+  it('去除首尾空白后判断重名，允许省略自定义文件标识', () => {
+    const config = baseConfig();
+    expect(migrateConfig({ ...config, channels: [{ ...custom, name: ' cdn ' }] }).channels[0].name).toBe('cdn');
+    expect(() => migrateConfig({ ...config, channels: [...config.channels, { ...custom, name: ' huawei ' }] }))
+      .toThrow(/渠道名称不能重复/);
+  });
+
+  it.each([
+    ['https://user:DUMMY@example.com', 'https://example.com'],
+    ['//user:DUMMY@example.com', '//example.com'],
+    ['user:DUMMY@example.com:8080/path?token=DUMMY', 'example.com:8080/path'],
+    ['oss-cn-hangzhou.aliyuncs.com', 'oss-cn-hangzhou.aliyuncs.com'],
+    ['example.com:8080', 'example.com:8080'],
+  ])('默认导出处理 endpoint %s 并保留普通请求头', (endpoint, expected) => {
+    const channel = { ...custom, endpoint, headers: { 'X-Trace': 'trace', 'X-Api-Key': 'DUMMY' } };
+    const result = stripSecrets({ ...baseConfig(), channels: [channel] });
+    expect(result.channels[0]).toMatchObject({
+      endpoint: expected, headers: { 'X-Trace': 'trace', 'X-Api-Key': '' },
+    });
+    expect(channel.endpoint).toBe(endpoint);
+  });
+});

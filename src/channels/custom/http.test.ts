@@ -75,3 +75,10 @@ describe('uploadToHttp', () => {
     await expect(uploadToHttp(makeCtx(), config)).rejects.toMatchObject({ code: 'CHANNEL_UPLOAD_FAILED', retryable: false });
   });
 });
+
+it('下载模板非法时不发出上传请求', async () => {
+  const scope = nock('https://upload.example.com').put(/.*/).reply(200);
+  await expect(uploadToHttp(makeCtx(), { ...config, downloadUrlTemplate: '../{fileName}' }))
+    .rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+  expect(scope.isDone()).toBe(false);
+});

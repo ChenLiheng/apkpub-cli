@@ -2,7 +2,6 @@ import { lookup } from 'node:dns/promises';
 import net from 'node:net';
 import axios, { type AxiosInstance, type AxiosRequestConfig } from 'axios';
 import { ApkpubError, ErrorCode } from '../errors/ApkpubError.js';
-import { redactMessage } from './redaction.js';
 
 /** 本机主机名；IP 形式的私网地址由下方 IPv4/IPv6 网段检查覆盖 */
 const LOCAL_HOSTNAME_PATTERNS = [/^localhost$/i, /\.localhost$/i];
@@ -114,8 +113,8 @@ function isBlockedHost(host: string): boolean {
   );
 }
 
-function warnHttp(url: string, label: string): void {
-  process.stderr.write(`[security] ${HTTP_WARNING}: ${label} ${redactMessage(url)}\n`);
+function warnHttp(origin: string, label: string): void {
+  process.stderr.write(`[security] ${HTTP_WARNING}: ${label} ${origin}\n`);
 }
 
 /** 校验 URL 是否安全（默认仅 HTTPS + 非内网） */
@@ -126,7 +125,7 @@ export function assertSafeUrl(url: string, label = 'URL', options?: SafeUrlOptio
   } catch {
     throw new ApkpubError({
       code: ErrorCode.INVALID_ARGUMENT,
-      message: `无效的 ${label}: ${url}`,
+      message: `无效的 ${label}`,
       retryable: false,
     });
   }
@@ -145,7 +144,7 @@ export function assertSafeUrl(url: string, label = 'URL', options?: SafeUrlOptio
     });
   }
   if (parsed.protocol === 'http:' && options?.allowHttp && options.warnOnHttp) {
-    warnHttp(url, label);
+    warnHttp(parsed.origin, label);
   }
   const host = parsed.hostname;
   if (isBlockedHost(host)) {

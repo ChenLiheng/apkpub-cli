@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { TaskLauncher } from './TaskLauncher.js';
 import { ApkpubError } from '../errors/ApkpubError.js';
@@ -117,4 +120,23 @@ describe('TaskLauncher', () => {
       expect(() => launcher.getApkInfo()).toThrow(ApkpubError);
     });
   });
+});
+
+it('目录中仅有一个 APK 时仍拒绝参数覆盖后的空白文件标识', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'apkpub-select-'));
+  try {
+    const file = path.join(dir, 'test-release.apk');
+    await writeFile(file, '');
+    const launcher = new TaskLauncher({
+      channel: makeChannel(), channelConfig: makeChannelConfig(), apkPath: dir, enableChannel: true,
+    });
+    for (const fileNameIdentify of ['', '  ']) {
+      launcher.injectConfig({ fileNameIdentify });
+      await expect(launcher.selectFile()).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
+    }
+    launcher.injectConfig({});
+    await expect(launcher.selectFile()).resolves.toBe(file);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

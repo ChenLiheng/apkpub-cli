@@ -100,3 +100,10 @@ describe('channelResultFromError（普通 Error）', () => {
     expect(result.error).toMatchObject({ code: ErrorCode.INTERNAL, message: '上传失败' });
   });
 });
+
+it('版本过低与鉴权失败混合时返回全部失败', () => {
+  expect(getExitCode(aggregateResults([
+    makeResult('mi', 'failed', ErrorCode.VERSION_TOO_LOW),
+    makeResult('huawei', 'failed', ErrorCode.CHANNEL_AUTH_FAILED),
+  ]))).toBe(ExitCode.ALL_FAILED);
+});

@@ -15,3 +15,10 @@ describe('MCP helpers', () => {
     expect(response.structuredContent).toBe(descriptor);
   });
 });
+
+it('发布工具声明渠道数组非空且唯一', () => {
+  const tool = buildMcpTools().find((item) => item.name === 'apkpub_publish');
+  expect(tool?.inputSchema).toMatchObject({
+    properties: { channels: { minItems: 1, uniqueItems: true, items: { minLength: 1 } } },
+  });
+});

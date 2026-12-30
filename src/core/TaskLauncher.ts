@@ -82,7 +82,15 @@ export class TaskLauncher {
         retryable: false,
       });
     }
-    const fileId = String(this.config.fileNameIdentify ?? this.channel.fileNameIdentify);
+    const fileId = String(this.config.fileNameIdentify ?? this.channel.fileNameIdentify).trim();
+    if (!fileId) {
+      throw new ApkpubError({
+        code: ErrorCode.CONFIG_INVALID,
+        channel: this.channel.name,
+        message: '目录模式下文件名标识不能为空',
+        retryable: false,
+      });
+    }
     const apks = await listApkFiles(this.apkPath);
     const matches = apks.filter((f) => path.basename(f).toLowerCase().includes(fileId.toLowerCase()));
     if (matches.length === 0) {

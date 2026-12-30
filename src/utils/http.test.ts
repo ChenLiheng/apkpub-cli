@@ -13,6 +13,10 @@ function mockLookupAll(address: string): void {
 }
 
 describe('assertSafeUrl', () => {
+  it('无效地址报错不会回显签名', () => {
+    expect(() => assertSafeUrl('invalid?signature=DUMMY')).toThrow(/^无效的 URL$/);
+  });
+
   it('允许公网 https 地址', () => {
     expect(() => assertSafeUrl('https://example.com/upload')).not.toThrow();
   });
@@ -114,9 +118,16 @@ describe('assertSafeUrlAsync', () => {
   it('HTTP 兼容模式会输出安全警告到 stderr', async () => {
     mockLookupAll('93.184.216.34');
     const writeSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
-    await assertSafeUrlAsync('http://example.com/upload', '上传地址', { allowHttp: true, warnOnHttp: true });
-    expect(writeSpy).toHaveBeenCalledWith(expect.stringContaining('HTTP 明文 URL'));
-    writeSpy.mockRestore();
+    try {
+      await assertSafeUrlAsync('http://user:DUMMY@example.com/upload?signature=DUMMY', '上传地址', {
+        allowHttp: true, warnOnHttp: true,
+      });
+      expect(writeSpy).toHaveBeenCalledWith(expect.stringContaining('HTTP 明文 URL'));
+      expect(writeSpy).toHaveBeenCalledWith(expect.stringContaining('http://example.com'));
+      expect(writeSpy).not.toHaveBeenCalledWith(expect.stringContaining('DUMMY'));
+    } finally {
+      writeSpy.mockRestore();
+    }
   });
 });
 

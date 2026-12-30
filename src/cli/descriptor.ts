@@ -21,7 +21,7 @@ const COMMANDS = [
     options: [
       { name: '--app', required: true, description: '应用包名' },
       { name: '--apk', required: true, description: 'APK 文件或目录' },
-      { name: '--channels', required: false, description: '渠道列表' },
+      { name: '--channels', required: false, description: '省略时发布到全部启用渠道，指定时名称不能为空或重复' },
       { name: '--desc', required: false, description: '更新描述；配置中未设置 extension.updateDesc 时必填（dry-run 同样）' },
       { name: '--parallel', required: false, description: '并行数' },
       { name: '--dry-run', required: false, description: '仅预检' },
@@ -106,7 +106,7 @@ export function buildDescriptor(): Record<string, unknown> {
       [ExitCode.SUCCESS]: '全部成功',
       [ExitCode.INTERNAL]: '内部错误',
       [ExitCode.INVALID_ARGUMENT]: '参数/配置/密钥错误',
-      [ExitCode.VERSION_CHECK_FAILED]: '版本校验失败',
+      [ExitCode.VERSION_CHECK_FAILED]: '全部渠道均因版本号过低失败',
       [ExitCode.PARTIAL_FAILURE]: '部分渠道失败（publish / status）',
       [ExitCode.ALL_FAILED]: '全部失败（publish / status；doctor 存在未通过渠道）',
       [ExitCode.CANCELLED]: '用户取消（publish 确认提示选择否，或再次 Ctrl+C 强制退出）',

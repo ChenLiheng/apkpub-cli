@@ -66,7 +66,7 @@ export function getExitCode(result: PublishResult): ExitCode {
   const { success, failed } = result.summary;
   if (failed > 0 && success > 0) return ExitCode.PARTIAL_FAILURE;
   if (failed > 0 && success === 0) {
-    const versionErrors = result.results.some((r) => r.error?.code === ErrorCode.VERSION_TOO_LOW);
+    const versionErrors = result.results.every((r) => r.error?.code === ErrorCode.VERSION_TOO_LOW);
     if (versionErrors && failed === result.results.length) return ExitCode.VERSION_CHECK_FAILED;
     return ExitCode.ALL_FAILED;
   }

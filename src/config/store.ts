@@ -1,4 +1,5 @@
-import { mkdir, readFile, readdir, writeFile, chmod, access, appendFile, stat } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { rename, rm, mkdir, readFile, readdir, writeFile, chmod, access, appendFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { ApkpubError, ErrorCode } from '../errors/ApkpubError.js';
@@ -56,10 +57,18 @@ function configPath(applicationId: string, debug = false): string {
 
 /** 保存应用配置 */
 export async function saveConfig(config: AppConfig, debug = false): Promise<void> {
+  const validated = validateConfig(config);
   await ensureConfigDirs(debug);
-  const filePath = configPath(config.applicationId, debug);
-  const content = JSON.stringify(config, null, 2);
-  await writeFile(filePath, content, { mode: 0o600 });
+  const filePath = configPath(validated.applicationId, debug);
+  const content = JSON.stringify(validated, null, 2);
+  const temporary = path.join(getAppsDir(debug), `.${randomUUID()}.tmp`);
+  try {
+    await writeFile(temporary, content, { mode: 0o600, flag: 'wx' });
+    await rename(temporary, filePath);
+  } catch (err) {
+    await rm(temporary, { force: true }).catch(() => undefined);
+    throw err;
+  }
   logger.debug('config', `已保存配置: ${filePath}`);
 }
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isSensitiveKey } from '../utils/redaction.js';
+import { isSensitiveHeader, isSensitiveKey } from '../utils/redaction.js';
 
 export const CURRENT_SCHEMA_VERSION = 1;
 
@@ -9,9 +9,11 @@ export const channelParamSchema = z.object({
   value: z.string().default(''),
 });
 
+const channelNameSchema = z.string().trim().min(1, '渠道名称不能为空');
+
 /** 市场渠道配置 */
 export const marketChannelConfigSchema = z.object({
-  name: z.string(),
+  name: channelNameSchema,
   type: z.literal('market').default('market'),
   enable: z.boolean().default(true),
   params: z.array(channelParamSchema).default([]),
@@ -34,11 +36,11 @@ export const ossAuthSchema = z.discriminatedUnion('mode', [
 
 /** 自定义渠道配置 */
 export const customChannelConfigSchema = z.object({
-  name: z.string(),
+  name: channelNameSchema,
   type: z.literal('custom'),
   enable: z.boolean().default(true),
   uploadType: z.enum(['oss', 'http']),
-  fileNameIdentify: z.string().optional(),
+  fileNameIdentify: z.string().trim().min(1, '文件名标识不能为空').optional(),
   endpoint: z.string().optional(),
   bucket: z.string().optional(),
   auth: ossAuthSchema.optional(),
@@ -69,7 +71,10 @@ export const appConfigSchema = z.object({
   applicationId: z.string(),
   createTime: z.number(),
   enableChannel: z.boolean().default(true),
-  channels: z.array(channelConfigSchema).default([]),
+  channels: z.array(channelConfigSchema).refine(
+    (channels) => new Set(channels.map((channel) => channel.name)).size === channels.length,
+    '渠道名称不能重复',
+  ).default([]),
   extension: extensionSchema.default({}),
 });
 
@@ -97,29 +102,47 @@ export function migrateConfig(raw: unknown): AppConfig {
   return appConfigSchema.parse(obj);
 }
 
+/** 保留路径中的模板和编码，去掉用户信息、查询串和片段，兼容无参数名的签名 */
+function stripUrl(value: string): string {
+  return value.split(/[?#]/, 1)[0].replace(/^(\s*(?:https?:)?\/\/)[^/]*@/i, '$1');
+}
+
 /** 剥离敏感字段用于导出 */
 export function stripSecrets(config: AppConfig): AppConfig {
   const stripped = structuredClone(config);
+  const urls = stripped.extension.urls;
+  if (urls) {
+    for (const key of Object.keys(urls)) urls[key] = stripUrl(urls[key]);
+  }
   for (const ch of stripped.channels) {
     if ('params' in ch) {
       for (const p of ch.params) {
         if (isSensitiveKey(p.name)) {
           p.value = '';
+        } else if (/^\s*https?:\/\//i.test(p.value)) {
+          p.value = stripUrl(p.value);
         }
       }
     }
     if (ch.type === 'custom') {
+      if (ch.uploadUrl) ch.uploadUrl = stripUrl(ch.uploadUrl);
+      if (ch.downloadUrlTemplate) ch.downloadUrlTemplate = stripUrl(ch.downloadUrlTemplate);
+      if (ch.endpoint) {
+        // OSS 允许省略协议和双斜线，此时首个路径分隔符之前仍可能包含用户信息
+        ch.endpoint = stripUrl(ch.endpoint).replace(/^[^/]*@/, '');
+      }
       if (ch.auth) {
         if (ch.auth.mode === 'ak') {
           ch.auth.accessKeyId = '';
           ch.auth.accessKeySecret = '';
         } else {
+          ch.auth.stsTokenUrl = stripUrl(ch.auth.stsTokenUrl);
           ch.auth.signKey = '';
         }
       }
       if (ch.headers) {
         for (const key of Object.keys(ch.headers)) {
-          if (isSensitiveKey(key)) ch.headers[key] = '';
+          if (isSensitiveHeader(key)) ch.headers[key] = '';
         }
       }
     }

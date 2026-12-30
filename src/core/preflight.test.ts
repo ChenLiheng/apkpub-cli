@@ -38,3 +38,21 @@ describe('preparePublishInputs', () => {
     );
   });
 });
+
+describe('发布目标校验', () => {
+  it.each([[], [''], ['  '], ['huawei', 'huawei']].map((channels) => ({ channels })))(
+    '拒绝无效列表 $channels', ({ channels }) => {
+      expect(() => preparePublishInputs(makeAppConfig(), { channels, desc: '更新' }))
+        .toThrow(expect.objectContaining({ code: ErrorCode.INVALID_ARGUMENT }));
+    },
+  );
+
+  it('全量发布拒绝未知市场，指定有效渠道仍可发布', () => {
+    const config = makeAppConfig();
+    config.channels.push({ name: 'unknown', type: 'market', enable: true, params: [] });
+    expect(() => preparePublishInputs(config, { desc: '更新' })).toThrow(/unknown/);
+    expect(preparePublishInputs(config, { channels: ['huawei'], desc: '更新' }).channels).toHaveLength(1);
+    config.channels[1].enable = false;
+    expect(preparePublishInputs(config, { desc: '更新' }).channels).toHaveLength(1);
+  });
+});

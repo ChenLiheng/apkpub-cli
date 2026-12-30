@@ -59,6 +59,12 @@ apkpub publish --app com.example.app --apk ./apks/ \
 apkpub publish --app com.example.app --apk ./app.apk --desc "修复已知问题" --dry-run --json
 ```
 
+省略 `--channels` 会选择全部启用渠道。指定的名称不能为空或重复，MCP 发布也拒绝空数组。配置中的渠道名称去除首尾空白后须非空且唯一。目录选包时，文件名标识不能为空或全为空格。全量发布遇到未知的启用市场会报错，显式选择有效渠道仍可发布。
+
+自定义渠道的 `doctor` 检查本地必填配置并使用示例值检查模板，`--dry-run` 使用实际 APK 信息渲染模板。两者都不会向自定义渠道上传文件或验证远端写权限。预检成功和失败均不写入正式发布审计。
+
+OSS 对象名称渲染后不能为空或全为空白字符。HTTP 直传不使用对象名称时可将 `objectKeyTemplate` 设为空字符串。对象路径模板支持 `{appId}`、`{versionName}`、`{versionCode}`、`{fileName}`。上传和下载地址还支持 `{objectKey}`。未知或不完整的占位符会报错。下载地址不能为空，可填写 HTTP/HTTPS 地址或相对路径（如 `releases/{fileName}` 或 `{objectKey}`）。
+
 在终端交互运行时，`publish` 会先展示发布摘要并请求确认；传 `--yes`、`--json`、`--dry-run` 或在无 TTY 的 CI 环境中不会提示。`--debug` 输出选中的文件、APK 信息与线上状态等调试日志（stderr）。
 
 ### 5. 配置体检
@@ -244,7 +250,8 @@ pnpm typecheck
 ## 安全说明
 
 - 配置目录权限：`~/.apkpub/` 0700，配置文件 0600
-- `config export` 默认剥离密钥
+- 自定义请求头按名称脱敏，默认清空 `X-Signature`、`X-Auth`、`X-Credential`、`X-Sign` 等认证字段的值，保留 `X-Trace` 等普通请求头。分享配置前请检查业务自定义字段。
+- `config get` 和默认的 `config export` 会剥离密钥，移除渠道 URL 中的用户信息、查询串及片段。重新导入时需要补齐这些值，包括普通查询参数。
 - 日志与 JSON 输出自动脱敏
 - 自定义渠道 URL 默认推荐 HTTPS；HTTP 仅作为显式兼容路径保留，并会输出安全警告
 - 自定义渠道 URL 会阻止 localhost、私网地址与解析到内网的域名（SSRF 防护）

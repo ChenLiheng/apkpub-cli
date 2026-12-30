@@ -7,6 +7,7 @@ import type { Channel } from '../channels/Channel.js';
 import type { AppConfig } from '../config/schema.js';
 import { parseApk } from '../apk/ApkParser.js';
 import { writeAuditLog } from '../config/store.js';
+import { createCustomChannel } from '../channels/custom/index.js';
 import { Dispatcher } from './Dispatcher.js';
 
 vi.mock('../apk/ApkParser.js', () => ({ parseApk: vi.fn() }));
@@ -148,4 +149,30 @@ describe('Dispatcher', () => {
     });
     expect(getMarketState).toHaveBeenCalledWith(APP_ID, expect.any(Object), { signal: controller.signal });
   });
+});
+
+it('直接分发重复渠道时在上传前拒绝', async () => {
+  const upload = vi.fn();
+  const channel = makeChannel('a', upload);
+  await expect(new Dispatcher().dispatch({
+    appConfig: makeAppConfig(['a']), channels: [channel, channel], apkPath, updateDesc: '更新',
+  })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+  expect(upload).not.toHaveBeenCalled();
+});
+
+it('预检按渠道检查实际模板，成功和失败均不写正式发布审计', async () => {
+  const appConfig = makeAppConfig([]);
+  const channels = ['valid', 'missing', 'invalid'].map((name) => {
+    const config = {
+      name, type: 'custom' as const, uploadType: 'http' as const, enable: true, params: [],
+      uploadUrl: name === 'missing' ? undefined : 'https://example.com/{objectKey}',
+      objectKeyTemplate: '{fileName}', downloadUrlTemplate: name === 'invalid' ? '../{fileName}' : '{objectKey}',
+    };
+    appConfig.channels.push(config);
+    return { ...createCustomChannel(config), upload: vi.fn() };
+  });
+  const result = await new Dispatcher().dispatch({ appConfig, channels, apkPath, updateDesc: '更新', dryRun: true });
+  expect(result.results.map((r) => r.error?.code ?? r.status)).toEqual(['dry_run', 'CONFIG_INVALID', 'INVALID_ARGUMENT']);
+  for (const channel of channels) expect(channel.upload).not.toHaveBeenCalled();
+  expect(writeAuditLog).not.toHaveBeenCalled();
 });

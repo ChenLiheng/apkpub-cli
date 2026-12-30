@@ -64,7 +64,7 @@ apkpub publish --app com.example.app --apk ./app-release.apk \
 | `--app` | 是 | 应用包名（applicationId），须与 APK 内包名一致 |
 | `--apk` | 是 | APK 文件（单包）或目录（多渠道包，按文件名标识匹配，每个渠道须唯一匹配一个文件） |
 | `--desc` | 是* | 更新描述；*仅当配置中有 `extension.updateDesc` 时可省略 |
-| `--channels` | 否 | 逗号分隔渠道，省略则发布到配置中全部启用渠道 |
+| `--channels` | 否 | 省略则发布到全部启用渠道。指定时用逗号分隔，名称不能为空或重复。MCP 禁止传空数组，筛选结果为空时停止发布 |
 | `--parallel [n]` | 否 | 并发渠道数，默认 1；只写 `--parallel` 不带值表示全部渠道并行 |
 | `--dry-run` | 否 | 仅预检（文件匹配、包名、版本号、审核状态），不上传 |
 | `--yes` | 否 | 跳过确认提示。提示只在交互终端出现，无 TTY 时不会阻塞；建议始终加上 |
@@ -175,7 +175,7 @@ apkpub config set com.example.app --channel oppo --enable true \
 
 应用宝注意：只支持更新已上架应用（首发须在开放平台手动完成）；开放 API 不返回线上版本号，`status` 不输出版本字段，版本号校验由应用宝服务端完成；审核中时不能再次提交；APK 只含 64 位 so 时需设 `apk64_only=true`。
 
-多渠道包目录模式下，默认文件名标识：`HUAWEI` / `HONOR` / `MI` / `OPPO` / `VIVO` / `YYB`（不区分大小写，可用 `fileNameIdentify` 参数覆盖）。
+多渠道包目录模式下，默认文件名标识：`HUAWEI` / `HONOR` / `MI` / `OPPO` / `VIVO` / `YYB`（不区分大小写，可用非空的 `fileNameIdentify` 参数覆盖，不能只含空白字符）。
 
 ## 密钥提供方式
 
@@ -203,5 +203,5 @@ apkpub config set com.example.app --channel oppo --enable true \
 ## 注意事项
 
 - 发布前确保 APK 已签名，且 `info` 输出的包名与 `--app` 一致。
-- 自定义渠道的上传地址禁止指向内网（SSRF 防护）。
+- 自定义渠道的上传地址禁止指向内网（SSRF 防护）。OSS 对象名称渲染后不能仅含空白或为空。下载地址须为非空相对路径或 HTTP/HTTPS 地址。模板占位符拼写错误会导致预检失败。
 - 用户中途要求取消时，向进程发送 SIGINT（Ctrl+C）会取消进行中的上传；已提交到市场的渠道无法撤回。
