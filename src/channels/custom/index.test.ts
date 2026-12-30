@@ -52,3 +52,42 @@ it('OSS 下载模板错误时不进入上传阶段', async () => {
   })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
   expect(steps).not.toContain('uploading');
 });
+
+describe('自定义渠道模板预检', () => {
+  const ctx = {
+    apkInfo: { applicationId: 'com.demo', versionCode: 2, versionName: '1.1', size: 1, filePath: 'demo.apk' },
+    filePath: 'demo.apk', config: {},
+  };
+
+  it.each(['', '   ', 'ftp://example.com/app.apk', 'https://', 'https:/app.apk',
+    'https://bad host/app.apk', 'https://example.com/{fileNmae}', '{constructor}', '{bad-key}', '{fileName', '{{fileName}}'])(
+    '体检和实际预检拒绝下载模板 %j', async (downloadUrlTemplate) => {
+      const channel = createCustomChannel({ ...config, downloadUrlTemplate });
+      await expect(channel.validateCredentials!({})).rejects.toThrow();
+      expect(() => channel.preflight!(ctx)).toThrow();
+    },
+  );
+
+  it.each(['{objectKey}', 'builds/{fileName}', 'http://cdn.example.com/{objectKey}',
+    'https://cdn.example.com/{appId}/{versionCode}?v={versionName}'])(
+    '保留相对路径和合法下载地址 %s', async (downloadUrlTemplate) => {
+      const channel = createCustomChannel({ ...config, downloadUrlTemplate });
+      await expect(channel.validateCredentials!({})).resolves.toBeUndefined();
+      expect(() => channel.preflight!(ctx)).not.toThrow();
+    },
+  );
+
+  it.each([
+    { objectKeyTemplate: '{fileNmae}' }, { objectKeyTemplate: '{objectKey}' },
+    { uploadType: 'http' as const, uploadUrl: 'https://example.com/{badKey}' },
+  ])('拒绝对象路径或上传地址中不可用的占位符 %o', (overrides) => {
+    expect(() => createCustomChannel({ ...config, ...overrides }).preflight!(ctx)).toThrow(/占位符/);
+  });
+
+  it('使用解析后的 OSS 凭证检查空白密钥', async () => {
+    const channel = createCustomChannel(config);
+    const resolved = { auth: { mode: 'ak', accessKeyId: 'id', accessKeySecret: ' ' } };
+    await expect(channel.validateCredentials!(resolved)).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
+    expect(() => channel.preflight!({ ...ctx, config: resolved })).toThrow(/访问密钥/);
+  });
+});

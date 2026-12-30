@@ -3,8 +3,8 @@ import type { CustomChannelConfig } from '../../config/schema.js';
 import { ApkpubError, ErrorCode } from '../../errors/ApkpubError.js';
 import { md5Sign } from '../../signers/md5.js';
 import { resolveSecret } from '../../secrets/resolver.js';
-import { assertSafeUrl, assertSafeUrlAsync, createHttpClient } from '../../utils/http.js';
-import { prepareCustomUpload } from './prepare.js';
+import { assertSafeUrlAsync, createHttpClient } from '../../utils/http.js';
+import { prepareCustomUpload, type ValidOssConfig } from './prepare.js';
 import type { UploadContext, UploadResult } from '../Channel.js';
 
 interface StsToken {
@@ -53,35 +53,19 @@ async function fetchStsToken(
 }
 
 /** 创建 OSS 客户端 */
-async function createOssClient(config: CustomChannelConfig): Promise<OSS> {
-  if (!config.endpoint || !config.bucket) {
-    throw new ApkpubError({
-      code: ErrorCode.CONFIG_INVALID,
-      message: 'OSS 渠道需要配置 endpoint 和 bucket',
-      retryable: false,
-    });
-  }
-  assertSafeUrl(config.endpoint.startsWith('http') ? config.endpoint : `https://${config.endpoint}`, 'OSS endpoint');
-
-  if (!config.auth) {
-    throw new ApkpubError({
-      code: ErrorCode.CONFIG_INVALID,
-      message: 'OSS 渠道需要配置 auth',
-      retryable: false,
-    });
-  }
-
-  if (config.auth.mode === 'ak') {
+async function createOssClient(config: ValidOssConfig): Promise<OSS> {
+  const { auth } = config;
+  if (auth.mode === 'ak') {
     return new OSS({
       region: extractRegion(config.endpoint),
-      accessKeyId: config.auth.accessKeyId,
-      accessKeySecret: config.auth.accessKeySecret,
+      accessKeyId: auth.accessKeyId,
+      accessKeySecret: auth.accessKeySecret,
       bucket: config.bucket,
       endpoint: config.endpoint,
     });
   }
 
-  const sts = await fetchStsToken(config.auth.stsTokenUrl, config.auth.signKey, config.auth.contextB);
+  const sts = await fetchStsToken(auth.stsTokenUrl, auth.signKey, auth.contextB);
   return new OSS({
     region: extractRegion(config.endpoint),
     accessKeyId: sts.accessKeyId,
@@ -90,10 +74,6 @@ async function createOssClient(config: CustomChannelConfig): Promise<OSS> {
     bucket: config.bucket,
     endpoint: config.endpoint,
     refreshSTSToken: async () => {
-      const auth = config.auth;
-      if (!auth || auth.mode !== 'sts') {
-        throw new ApkpubError({ code: ErrorCode.CHANNEL_AUTH_FAILED, message: 'STS 配置无效', retryable: false });
-      }
       const refreshed = await fetchStsToken(auth.stsTokenUrl, auth.signKey, auth.contextB);
       return {
         accessKeyId: refreshed.accessKeyId,
@@ -111,9 +91,10 @@ function extractRegion(endpoint: string): string {
 
 /** OSS 上传 */
 export async function uploadToOss(ctx: UploadContext, config: CustomChannelConfig): Promise<UploadResult> {
+  const { ossConfig, objectKey, downloadUrl } = prepareCustomUpload(ctx, config);
+  if (!ossConfig) throw new ApkpubError({ code: ErrorCode.CONFIG_INVALID, message: '需要 OSS 渠道配置' });
   ctx.onProgress({ step: 'connecting' });
-  const { objectKey, downloadUrl } = prepareCustomUpload(ctx, config);
-  const client = await createOssClient(config);
+  const client = await createOssClient(ossConfig);
   ctx.onProgress({ step: 'uploading', percent: 0 });
 
   // 取消信号触发时中止分片上传

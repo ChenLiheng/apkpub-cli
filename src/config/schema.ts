@@ -9,9 +9,11 @@ export const channelParamSchema = z.object({
   value: z.string().default(''),
 });
 
+const channelNameSchema = z.string().trim().min(1, '渠道名称不能为空');
+
 /** 市场渠道配置 */
 export const marketChannelConfigSchema = z.object({
-  name: z.string(),
+  name: channelNameSchema,
   type: z.literal('market').default('market'),
   enable: z.boolean().default(true),
   params: z.array(channelParamSchema).default([]),
@@ -34,11 +36,11 @@ export const ossAuthSchema = z.discriminatedUnion('mode', [
 
 /** 自定义渠道配置 */
 export const customChannelConfigSchema = z.object({
-  name: z.string(),
+  name: channelNameSchema,
   type: z.literal('custom'),
   enable: z.boolean().default(true),
   uploadType: z.enum(['oss', 'http']),
-  fileNameIdentify: z.string().optional(),
+  fileNameIdentify: z.string().trim().min(1, '文件名标识不能为空').optional(),
   endpoint: z.string().optional(),
   bucket: z.string().optional(),
   auth: ossAuthSchema.optional(),
@@ -125,7 +127,10 @@ export function stripSecrets(config: AppConfig): AppConfig {
     if (ch.type === 'custom') {
       if (ch.uploadUrl) ch.uploadUrl = stripUrl(ch.uploadUrl);
       if (ch.downloadUrlTemplate) ch.downloadUrlTemplate = stripUrl(ch.downloadUrlTemplate);
-      if (ch.endpoint) ch.endpoint = stripUrl(ch.endpoint);
+      if (ch.endpoint) {
+        // OSS 允许省略协议和双斜线，此时首个路径分隔符之前仍可能包含用户信息
+        ch.endpoint = stripUrl(ch.endpoint).replace(/^[^/]*@/, '');
+      }
       if (ch.auth) {
         if (ch.auth.mode === 'ak') {
           ch.auth.accessKeyId = '';

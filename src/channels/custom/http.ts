@@ -10,6 +10,7 @@ import type { UploadContext, UploadResult } from '../Channel.js';
 /** HTTP 上传 */
 export async function uploadToHttp(ctx: UploadContext, config: CustomChannelConfig): Promise<UploadResult> {
   const { fileName, uploadUrl, downloadUrl } = prepareCustomUpload(ctx, config);
+  if (!uploadUrl) throw new ApkpubError({ code: ErrorCode.CONFIG_INVALID, message: '需要 HTTP 渠道配置' });
   await assertSafeUrlAsync(uploadUrl, '上传地址', { allowHttp: true, warnOnHttp: true });
   const client = createHttpClient({ timeout: 300_000 });
   const method = config.method ?? 'PUT';
