@@ -7,6 +7,8 @@
 
 ## [未发布]
 
+## [0.2.0] - 2026-12-31
+
 ### 新增
 
 - 正式发布按应用和渠道加本机互斥锁，支持 `--strict-preflight` 全渠道预检。预检失败时不开始任何上传。
@@ -129,7 +131,8 @@
 - MCP server 模式，向 Agent 暴露 `publish/status/info/doctor` 工具
 - 安全：输出脱敏、SSRF 防护、模板路径穿越防护、配置文件权限校验
 
-[未发布]: https://github.com/ChenLiheng/apkpub-cli/compare/v0.1.2...HEAD
+[未发布]: https://github.com/ChenLiheng/apkpub-cli/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/ChenLiheng/apkpub-cli/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/ChenLiheng/apkpub-cli/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ChenLiheng/apkpub-cli/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ChenLiheng/apkpub-cli/releases/tag/v0.1.0
