@@ -1,9 +1,10 @@
+import { unknownSubmission } from '../submit.js';
 import OSS from 'ali-oss';
 import type { CustomChannelConfig } from '../../config/schema.js';
 import { ApkpubError, ErrorCode } from '../../errors/ApkpubError.js';
 import { md5Sign } from '../../signers/md5.js';
 import { resolveSecret } from '../../secrets/resolver.js';
-import { assertSafeUrlAsync, createHttpClient } from '../../utils/http.js';
+import { assertSafeUrlAsync, createHttpClient, isRetryableError } from '../../utils/http.js';
 import { prepareCustomUpload, type ValidOssConfig } from './prepare.js';
 import type { UploadContext, UploadResult } from '../Channel.js';
 
@@ -95,6 +96,9 @@ export async function uploadToOss(ctx: UploadContext, config: CustomChannelConfi
   if (!ossConfig) throw new ApkpubError({ code: ErrorCode.CONFIG_INVALID, message: '需要 OSS 渠道配置' });
   ctx.onProgress({ step: 'connecting' });
   const client = await createOssClient(ossConfig);
+  if (ctx.signal.aborted) {
+    throw new ApkpubError({ code: ErrorCode.TIMEOUT, message: '操作已取消', retryable: false });
+  }
   ctx.onProgress({ step: 'uploading', percent: 0 });
 
   // 取消信号触发时中止分片上传
@@ -107,8 +111,10 @@ export async function uploadToOss(ctx: UploadContext, config: CustomChannelConfi
       },
     } as Parameters<typeof client.multipartUpload>[2]);
   } catch (err) {
-    if (ctx.signal.aborted) {
-      throw new ApkpubError({ code: ErrorCode.TIMEOUT, message: '操作已取消', retryable: false, cause: err });
+    const failure = err as { status?: number; name?: string } | null;
+    if (ctx.signal.aborted || isRetryableError(err) || failure?.name === 'RequestTimeoutError'
+      || failure?.status === 408 || (failure?.status ?? 0) >= 500) {
+      throw unknownSubmission(config.name, err);
     }
     throw err;
   } finally {

@@ -5,7 +5,7 @@ import pc from 'picocolors';
 import { loadConfig } from '../config/store.js';
 import { Dispatcher } from '../core/Dispatcher.js';
 import { getExitCode, ExitCode } from '../core/result.js';
-import { preparePublishInputs } from '../core/preflight.js';
+import { resolvePublishInputs } from '../core/preflight.js';
 import type { Channel } from '../channels/Channel.js';
 import { printJson, printPublishResult, isInteractive, exitAfterFlush } from '../utils/output.js';
 import { setDebugMode, setJsonMode } from '../utils/logger.js';
@@ -83,6 +83,8 @@ export function registerPublishCommand(program: Command): void {
     .option('--desc <text>', '更新描述')
     .option('--parallel [n]', '并行上传数', '1')
     .option('--dry-run', '仅预检，不实际上传')
+    .option('--strict-preflight', '全部渠道通过预检后才开始上传')
+    .option('--retry-failed <publishId>', '仅重试指定任务中明确失败的渠道')
     .option('--yes', '跳过确认')
     .option('--json', 'JSON 格式输出')
     .option('--no-progress', '禁用进度显示')
@@ -94,6 +96,8 @@ export function registerPublishCommand(program: Command): void {
       desc?: string;
       parallel?: string | boolean;
       dryRun?: boolean;
+      strictPreflight?: boolean;
+      retryFailed?: string;
       yes?: boolean;
       json?: boolean;
       progress?: boolean;
@@ -105,7 +109,8 @@ export function registerPublishCommand(program: Command): void {
 
       try {
         const appConfig = await loadConfig(options.app);
-        const { channels, updateDesc } = preparePublishInputs(appConfig, {
+        const { channels, updateDesc } = await resolvePublishInputs(appConfig, {
+          retryFailed: options.retryFailed,
           channels: options.channels,
           desc: options.desc,
         });
@@ -129,6 +134,8 @@ export function registerPublishCommand(program: Command): void {
           apkPath: options.apk,
           updateDesc,
           dryRun: options.dryRun,
+          strictPreflight: options.strictPreflight,
+          retryOf: options.retryFailed,
           parallel,
           signal: interrupt.signal,
           onChannelProgress: (channel, step, percent) => {
@@ -139,6 +146,9 @@ export function registerPublishCommand(program: Command): void {
           },
         }).finally(() => interrupt.dispose());
 
+        if (result.results.some((r) => r.skipReason === 'strict_preflight_blocked')) {
+          process.stderr.write('严格预检未通过，未开始上传。修复后请重新执行原命令，--retry-failed 不包含跳过的渠道。\n');
+        }
         if (jsonMode) {
           printJson(result);
         } else {

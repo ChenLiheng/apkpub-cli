@@ -78,6 +78,8 @@
     "ora": "^8.2.0",
     "p-limit": "^6.2.0",
     "picocolors": "^1.1.1",
+    "proper-lockfile": "^4.1.2",
+    "uuid": "^13.0.2",
     "zod": "^4.6.7"
   },
   "optionalDependencies": {
@@ -87,6 +89,7 @@
     "@types/ali-oss": "^6.23.5",
     "@types/cli-progress": "^3.11.6",
     "@types/node": "^22.20.7",
+    "@types/proper-lockfile": "^4.1.4",
     "husky": "^9.1.7",
     "nock": "^14.0.17",
     "tsup": "^8.5.1",

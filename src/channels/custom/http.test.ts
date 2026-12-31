@@ -82,3 +82,14 @@ it('下载模板非法时不发出上传请求', async () => {
     .rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
   expect(scope.isDone()).toBe(false);
 });
+
+it.each([307, 308])('HTTP POST 遇到 %i 时不重放上传', async (status) => {
+  vi.mocked(lookup).mockResolvedValue([{ address: '93.184.216.34', family: 4 }] as never);
+  const origin = 'https://upload.example.com';
+  const first = nock(origin).post('/submit').reply(status, '', { Location: origin + '/again' });
+  const replay = nock(origin).post('/again').reply(200);
+  await expect(uploadToHttp(makeCtx(), { ...config, uploadUrl: origin + '/submit', method: 'POST' }))
+    .rejects.toMatchObject({ code: 'SUBMIT_RESULT_UNKNOWN', retryable: false });
+  expect(first.isDone()).toBe(true);
+  expect(replay.isDone()).toBe(false);
+});

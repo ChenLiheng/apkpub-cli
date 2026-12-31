@@ -1,3 +1,4 @@
+import { submitOnce } from '../submit.js';
 import { z } from 'zod';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -63,9 +64,13 @@ async function postYyb(
 ): Promise<Record<string, any>> {
   const client = createHttpClient({ signal: options.signal, timeout: options.timeout ?? QUERY_TIMEOUT_MS });
   // 签名含时间戳，每次请求（含重试）重新生成
-  const resp = await client.post(`${BASE_URL}${apiPath}`, buildYybForm(params, creds).toString(), {
+  const request = {
+    method: 'POST', url: `${BASE_URL}${apiPath}`, data: buildYybForm(params, creds).toString(),
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-  });
+  };
+  const resp = apiPath === '/update_app'
+    ? await submitOnce('yyb', client, request, 'ret')
+    : await client.request(request);
   const data = ensureJsonObject(resp.data, { channel: 'yyb', step, status: resp.status });
   const ret = Number(data.ret ?? -1);
   if (ret !== 0) {

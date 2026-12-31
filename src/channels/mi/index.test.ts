@@ -134,3 +134,15 @@ describe('miChannel.upload', () => {
     await expect(miChannel.upload(makeCtx(pkg))).rejects.toBeInstanceOf(ApkpubError);
   });
 });
+
+it('新任务预检强制刷新版本并提前检查应用名', async () => {
+  const pkg = 'com.demo.' + randomUUID().slice(0, 8);
+  const ctx = makeCtx(pkg);
+  nock(HOST).post(BASE + '/dev/query').reply(200, { result: 0, packageInfo: { versionCode: 1 } });
+  await miChannel.getMarketState!(pkg, config);
+  expect(() => miChannel.preflight!(ctx)).toThrow(/应用名/);
+  nock(HOST).post(BASE + '/dev/query').reply(200, { result: 0, packageInfo: { versionCode: 2, appName: '测试' } });
+  const state = await miChannel.getMarketState!(pkg, config, { refresh: true });
+  expect(state?.lastVersionCode).toBe(2);
+  expect(() => miChannel.preflight!(ctx)).not.toThrow();
+});

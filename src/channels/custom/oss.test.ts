@@ -46,3 +46,8 @@ describe('OSS 上传', () => {
     },
   );
 });
+
+it('分片上传连接断开时不假定远端失败', async () => {
+  multipartUpload.mockRejectedValueOnce(Object.assign(new Error('断连'), { code: 'ECONNRESET' }));
+  await expect(uploadToOss(ctx, config)).rejects.toMatchObject({ code: 'SUBMIT_RESULT_UNKNOWN', retryable: false });
+});

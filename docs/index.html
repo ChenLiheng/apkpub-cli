@@ -435,7 +435,7 @@ footer{background:var(--board);color:var(--board-mute);border-top:1px solid var(
 <span class="y">4</span>   <span class="c"># 部分渠道失败，可仅重试失败渠道</span></div>
         </div>
         <div class="mode-panel" role="tabpanel" id="p-agent" aria-labelledby="t-agent" hidden>
-          <p><code>apkpub mcp</code> 以 stdio 方式启动 MCP Server，提供 describe、info、status、publish、doctor 五个工具。安装时会将 Skill 同步到 Claude、Cursor 等 Agent 的 skills 目录。</p>
+          <p><code>apkpub mcp</code> 以 stdio 方式启动 MCP Server，提供 describe、info、status、preflight、publish、history、doctor 七个工具。正式发布需用户确认并传入 confirmPublish: true。安装时会将 Skill 同步到 Claude、Cursor 等 Agent 的 skills 目录。</p>
 <div class="code"><span class="c">// mcp 配置</span>
 {
   "mcpServers": {

@@ -1,3 +1,4 @@
+import { registerHistoryCommand } from '../cli/history.js';
 import { Command } from 'commander';
 import { registerInitCommand } from '../cli/init.js';
 import { registerConfigCommand } from '../cli/config.js';
@@ -25,6 +26,7 @@ registerInitCommand(program);
 registerConfigCommand(program);
 registerInfoCommand(program);
 registerPublishCommand(program);
+registerHistoryCommand(program);
 registerStatusCommand(program);
 registerChannelsCommand(program);
 registerDoctorCommand(program);
