@@ -1,3 +1,4 @@
+import { submitOnce } from '../submit.js';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import FormData from 'form-data';
@@ -20,7 +21,7 @@ export async function uploadToHttp(ctx: UploadContext, config: CustomChannelConf
   if (method === 'PUT') {
     // 流式上传避免大 APK 整包读入内存；显式 Content-Length 以兼容预签名 PUT
     const { size } = await stat(ctx.filePath);
-    const response = await client.request({
+    const response = await submitOnce(config.name, client, {
       method: 'PUT',
       url: uploadUrl,
       data: createReadStream(ctx.filePath),
@@ -41,7 +42,8 @@ export async function uploadToHttp(ctx: UploadContext, config: CustomChannelConf
     const form = new FormData();
     const field = config.formField ?? 'file';
     form.append(field, createReadStream(ctx.filePath), { filename: fileName });
-    const response = await client.post(uploadUrl, form, {
+    const response = await submitOnce(config.name, client, {
+      method: 'POST', url: uploadUrl, data: form,
       headers: { ...form.getHeaders(), ...config.headers },
       maxBodyLength: Infinity,
       signal: ctx.signal,

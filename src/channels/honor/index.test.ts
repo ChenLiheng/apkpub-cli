@@ -152,6 +152,27 @@ describe('honorChannel.upload', () => {
     expect(result.message).toContain('成功');
   });
 
+  it('审核提交遇到 307 不向新地址重放', async () => {
+    const pkg = `com.test.${randomUUID().slice(0, 8)}`;
+    mockUploadUntilSubmit(pkg);
+    nock(API).post('/openapi/v1/publish/submit-audit').query(true).reply(307, '', { Location: API + '/again' });
+    const replay = nock(API).post('/again').reply(200, { code: 0 });
+    await expect(honorChannel.upload(makeCtx(pkg))).rejects.toMatchObject({
+      code: 'SUBMIT_RESULT_UNKNOWN', retryable: false,
+    });
+    expect(replay.isDone()).toBe(false);
+  });
+
+  it('提交连接断开时返回结果未知，且不会再次提交', async () => {
+    const pkg = `com.test.${randomUUID().slice(0, 8)}`;
+    mockUploadUntilSubmit(pkg);
+    const submit = nock(API).post('/openapi/v1/publish/submit-audit').query(true).replyWithError('连接中断');
+    await expect(honorChannel.upload(makeCtx(pkg))).rejects.toMatchObject({
+      code: 'SUBMIT_RESULT_UNKNOWN', retryable: false,
+    });
+    expect(submit.isDone()).toBe(true);
+  });
+
   it('提交审核业务码非 0 时抛错（校验补齐后不再静默成功）', async () => {
     const pkg = `com.test.${randomUUID().slice(0, 8)}`;
     mockUploadUntilSubmit(pkg);

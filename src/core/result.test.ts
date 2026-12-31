@@ -107,3 +107,13 @@ it('版本过低与鉴权失败混合时返回全部失败', () => {
     makeResult('huawei', 'failed', ErrorCode.CHANNEL_AUTH_FAILED),
   ]))).toBe(ExitCode.ALL_FAILED);
 });
+
+it('仅有未知结果时非成功，退出码为 5，禁止自动重试', () => {
+  const result = aggregateResults([channelResultFromError('mi', '小米', new ApkpubError({
+    code: ErrorCode.SUBMIT_RESULT_UNKNOWN, message: '未知',
+  }))]);
+  expect(result.ok).toBe(false);
+  expect(result.summary).toMatchObject({ failed: 0, unknown: 1 });
+  expect(result.results[0]).toMatchObject({ status: 'unknown', retryable: false });
+  expect(getExitCode(result)).toBe(ExitCode.ALL_FAILED);
+});

@@ -1,3 +1,4 @@
+import { submitOnce } from '../submit.js';
 import { z } from 'zod';
 import { createReadStream } from 'node:fs';
 import FormData from 'form-data';
@@ -146,9 +147,10 @@ export const oppoChannel: Channel = {
     };
     const submitUrl = buildSignedUrl(`${DOMAIN}/resource/v1/app/upd`, submitParams, token, creds.client_secret, false);
     const submitForm = new URLSearchParams(submitParams);
-    const submitResp = await client.post(submitUrl, submitForm.toString(), {
+    const submitResp = await submitOnce('oppo', client, {
+      method: 'POST', url: submitUrl, data: submitForm.toString(),
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    });
+    }, 'errno');
     checkOppoResult(submitResp.data, '提交版本', submitResp.status);
     ctx.onProgress({ step: 'done', percent: 100 });
     return { message: '提交成功' };

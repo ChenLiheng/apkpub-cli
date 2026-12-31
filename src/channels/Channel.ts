@@ -33,6 +33,8 @@ export interface UploadContext {
 
 /** 市场状态查询选项 */
 export interface MarketStateOptions {
+  /** 新任务预检不复用上一次发布的市场状态 */
+  refresh?: boolean;
   signal?: AbortSignal;
 }
 
@@ -50,7 +52,7 @@ export interface Channel {
     options?: MarketStateOptions,
   ): Promise<MarketInfo | undefined>;
   /** 使用实际 APK 元数据执行无副作用的发布预检 */
-  preflight?(ctx: Pick<UploadContext, 'apkInfo' | 'filePath' | 'config'>): void;
+  preflight?(ctx: Pick<UploadContext, 'apkInfo' | 'filePath' | 'config'>): void | Promise<void>;
   upload(ctx: UploadContext): Promise<UploadResult>;
   /** 预检凭证（doctor 用） */
   validateCredentials?(config: Record<string, unknown>): Promise<void>;

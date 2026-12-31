@@ -73,6 +73,26 @@ OSS 对象名称渲染后不能为空或全为空白字符。HTTP 直传不使�
 apkpub doctor --app com.example.app --json
 ```
 
+## 发布保护和失败重试（v0.2.0）
+
+默认逐渠道预检和上传，渠道之间独立处理。加上 `--strict-preflight` 时，所有目标都通过配置、选包、包名、市场状态和版本检查后才开始上传。若某渠道预检失败，其他通过检查的渠道返回 `skipped`，原因是 `strict_preflight_blocked`。修复后重新执行原命令才能覆盖全部目标，`--retry-failed` 只处理失败项。上传开始后，远端失败不会回滚其他渠道。
+
+```bash
+apkpub publish --app com.example.app --apk ./app.apk --desc "修复闪退" --strict-preflight
+apkpub history --app com.example.app --limit 10 --json
+apkpub history --id "$PUBLISH_ID" --json
+apkpub publish --app com.example.app --apk ./app.apk --desc "修复闪退" --retry-failed "$PUBLISH_ID" --dry-run
+```
+
+`PUBLISH_ID` 取自原正式发布结果的 `publishId`。核对预检结果后去掉 `--dry-run` 正式重试。可用 `--channels` 进一步缩小失败范围。同一条失败记录的每个渠道只能发起一次正式重试。重试上传仍失败时使用新任务 ID，若仅重试预检失败则仍使用原 ID。锁冲突请先核实原发布结果。重试会重新读取当前配置、校验 APK 并生成新任务，`retryOf` 指向原任务。仍需提供 APK 和更新描述（可使用配置中的默认描述）。如原任务已记录 SHA-256，则必须提供相同文件。需要更换 APK 时请新建发布任务。
+
+- 正式发布按包名和渠道加锁。使用同一配置目录的进程会收到 `PUBLISH_LOCKED`，锁心跳停止两分钟后可回收。不同 CI 主机请另行设置流水线互斥。
+- 本机记录位于 `~/.apkpub/history/`，按开始时间倒序展示，默认 20 条，单次最多 100 条。保留任务 ID、包名、时间、渠道状态、错误码及可用的版本号和文件摘要，不保存下载链接、更新文案或凭证。预检不写正式历史。每个渠道结束后串行保存进度并释放该渠道的锁。占用重试名额后、调用上传前取消会归还名额。进程异常中断留下的 `completed: false` 记录不能直接重试。请对照审计日志和渠道后台逐个核实，确认未提交的渠道可用 `--channels` 单独发起新任务，先做预检。
+- 正式发布在系统临时目录为每个源路径创建只读 APK 快照，同一路径的渠道共用快照并保留原文件名。请预留复制空间。任务结束时自动清理，强制终止进程可能留下 `apkpub-snapshot-*` 目录。仅预检不复制文件。
+- 严格模式在开始上传前统一复核 APK 和发布锁，任一渠道失效会阻断整批上传。上传开始后无法回滚已提交的渠道。
+- 市场最终提交和自定义 HTTP 上传遇到 3xx 时返回 `unknown`，不会跟随重定向。自定义上传地址请直接填写最终 URL。
+- 最终提交发生断连、超时或未收到可判断的结果时，渠道返回 `unknown` 和 `SUBMIT_RESULT_UNKNOWN`。先查询市场或存储后台，不要整批重发。只允许重试明确失败的渠道。含未知结果时，部分成功返回 4，没有成功返回 5。
+
 ## 配置管理
 
 配置文件位于 `~/.apkpub/apps/{applicationId}.json`。
@@ -170,7 +190,9 @@ apkpub describe --json
 apkpub mcp
 ```
 
-MCP 暴露工具：`apkpub_describe`、`apkpub_info`、`apkpub_status`、`apkpub_publish`、`apkpub_doctor`
+MCP 暴露工具：`apkpub_describe`、`apkpub_info`、`apkpub_status`、`apkpub_preflight`、`apkpub_publish`、`apkpub_history`、`apkpub_doctor`
+
+**v0.2.0 迁移**：先调用 `apkpub_preflight` 或使用 `apkpub_publish` 的 `dryRun: true`。向用户展示目标、版本和更新说明，取得明确同意后再调用 `apkpub_publish` 并传入 `confirmPublish: true`。严格预检和重试分别使用 `strictPreflight` 与 `retryFailed`。确认字段由调用方提供，服务端不会弹出确认窗口。
 
 #### Agent Skill 自动同步
 

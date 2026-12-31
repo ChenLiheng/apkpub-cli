@@ -1,17 +1,18 @@
 import { ErrorCode, toApkpubError } from '../errors/ApkpubError.js';
 
 /** 渠道执行状态 */
-export type ChannelStatus = 'success' | 'failed' | 'skipped' | 'dry_run';
+export type ChannelStatus = 'success' | 'failed' | 'skipped' | 'dry_run' | 'unknown';
 
 /** 单渠道结果 */
 export interface ChannelResult {
   name: string;
   label: string;
   status: ChannelStatus;
+  skipReason?: 'disabled' | 'strict_preflight_blocked';
   retryable?: boolean;
   downloadUrl?: string;
   error?: {
-    code: string;
+    code: ErrorCode;
     message: string;
     step?: string;
     retryable: boolean;
@@ -20,6 +21,10 @@ export interface ChannelResult {
 
 /** 聚合结果 JSON schema */
 export interface PublishResult {
+  publishId?: string;
+  retryOf?: string;
+  startedAt?: string;
+  durationMs?: number;
   ok: boolean;
   dryRun: boolean;
   results: ChannelResult[];
@@ -28,6 +33,7 @@ export interface PublishResult {
     success: number;
     failed: number;
     skipped: number;
+    unknown?: number;
   };
 }
 
@@ -47,23 +53,26 @@ export function aggregateResults(results: ChannelResult[], dryRun = false): Publ
   let success = 0;
   let failed = 0;
   let skipped = 0;
+  let unknown = 0;
   for (const r of results) {
     if (r.status === 'success' || r.status === 'dry_run') success++;
     else if (r.status === 'failed') failed++;
+    else if (r.status === 'unknown') unknown++;
     else if (r.status === 'skipped') skipped++;
   }
-  const ok = failed === 0;
+  const ok = failed === 0 && unknown === 0;
   return {
     ok,
     dryRun,
     results,
-    summary: { total: results.length, success, failed, skipped },
+    summary: { total: results.length, success, failed, skipped, ...(unknown ? { unknown } : {}) },
   };
 }
 
 export function getExitCode(result: PublishResult): ExitCode {
   if (result.ok) return ExitCode.SUCCESS;
-  const { success, failed } = result.summary;
+  const { success, failed, unknown } = result.summary;
+  if (unknown) return success ? ExitCode.PARTIAL_FAILURE : ExitCode.ALL_FAILED;
   if (failed > 0 && success > 0) return ExitCode.PARTIAL_FAILURE;
   if (failed > 0 && success === 0) {
     const versionErrors = result.results.every((r) => r.error?.code === ErrorCode.VERSION_TOO_LOW);
@@ -79,7 +88,7 @@ export function channelResultFromError(name: string, label: string, err: unknown
   return {
     name,
     label,
-    status: 'failed',
+    status: apkErr.code === ErrorCode.SUBMIT_RESULT_UNKNOWN ? 'unknown' : 'failed',
     retryable: apkErr.retryable,
     error: {
       code: apkErr.code,

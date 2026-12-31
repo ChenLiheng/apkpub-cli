@@ -1,3 +1,4 @@
+import { submitOnce } from '../submit.js';
 import { z } from 'zod';
 import { createReadStream } from 'node:fs';
 import FormData from 'form-data';
@@ -44,7 +45,7 @@ export const vivoChannel: Channel = {
   credentialSchema: credSchema,
   async getMarketState(appId, config, options) {
     const cached = queryCache.get(appId);
-    if (cached) return cached.state;
+    if (cached && !options?.refresh) return cached.state;
     const creds = credSchema.parse(config);
     const signal = options?.signal;
     // 只读查询，网络抖动时整体重试
@@ -106,7 +107,7 @@ export const vivoChannel: Channel = {
       creds.access_key,
       creds.access_secret,
     );
-    const submitResp = await client.get(submitUrl);
+    const submitResp = await submitOnce('vivo', client, { method: 'GET', url: submitUrl }, 'code');
     checkVivoResult(submitResp.data, '提交更新', submitResp.status);
     ctx.onProgress({ step: 'done', percent: 100 });
     return { message: '提交成功' };

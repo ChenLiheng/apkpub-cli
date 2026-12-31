@@ -1,3 +1,4 @@
+import { listHistory } from '../core/history.js';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
@@ -9,14 +10,20 @@ import { parseApk } from '../apk/ApkParser.js';
 import { loadConfig } from '../config/store.js';
 import { Dispatcher } from '../core/Dispatcher.js';
 import { queryMarketStatus, runDoctor } from '../core/inspect.js';
-import { preparePublishInputs } from '../core/preflight.js';
-import { toApkpubError } from '../errors/ApkpubError.js';
+import { resolvePublishInputs } from '../core/preflight.js';
+import { ApkpubError, ErrorCode, toApkpubError } from '../errors/ApkpubError.js';
 import { buildDescriptor } from '../cli/descriptor.js';
 import { PACKAGE_VERSION } from '../version.js';
 
 const infoSchema = z.object({ apk: z.string().min(1) });
 const statusSchema = z.object({ app: z.string().min(1), channels: z.array(z.string()).optional() });
-const publishSchema = z.object({
+const historySchema = z.strictObject({
+  app: z.string().min(1).optional(), id: z.uuid().optional(), limit: z.number().int().min(1).max(100).optional(),
+});
+const publishSchema = z.strictObject({
+  strictPreflight: z.boolean().optional(),
+  confirmPublish: z.boolean().optional(),
+  retryFailed: z.uuid().optional(),
   app: z.string().min(1),
   apk: z.string().min(1),
   channels: z.array(z.string()).optional(),
@@ -25,6 +32,16 @@ const publishSchema = z.object({
   parallel: z.number().int().positive().optional(),
 });
 const doctorSchema = z.object({ app: z.string().min(1) });
+
+export function parsePublishRequest(params: unknown, preflight = false) {
+  const parsed = publishSchema.safeParse(params);
+  if (!parsed.success) throw new ApkpubError({ code: ErrorCode.INVALID_ARGUMENT, message: '发布参数无效，请检查工具参数定义' });
+  const input = parsed.data;
+  if (!preflight && !input.dryRun && input.confirmPublish !== true) {
+    throw new ApkpubError({ code: ErrorCode.INVALID_ARGUMENT, message: '正式发布必须先取得用户确认并传入 confirmPublish: true' });
+  }
+  return { ...input, dryRun: preflight || input.dryRun === true };
+}
 
 export function createMcpJsonResponse(data: unknown): {
   content: { type: 'text'; text: string }[];
@@ -41,6 +58,14 @@ export function buildMcpTools(): {
   description: string;
   inputSchema: Record<string, unknown>;
 }[] {
+  const publishProperties = {
+    app: { type: 'string', description: '应用包名' },
+    apk: { type: 'string', description: 'APK 文件或目录路径' },
+    channels: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string', minLength: 1 } },
+    desc: { type: 'string', description: '更新描述' },
+    retryFailed: { type: 'string', format: 'uuid', description: '仅重试原任务明确失败的渠道' },
+    parallel: { type: 'integer', minimum: 1 },
+  };
   return [
     {
       name: 'apkpub_describe',
@@ -72,17 +97,28 @@ export function buildMcpTools(): {
       },
     },
     {
-      name: 'apkpub_publish',
-      description: '发布 APK 到指定渠道',
+      name: 'apkpub_history',
+      description: '查看本机正式发布记录',
       inputSchema: {
-        type: 'object',
+        type: 'object', additionalProperties: false,
+        properties: { app: { type: 'string' }, id: { type: 'string', format: 'uuid' }, limit: { type: 'integer', minimum: 1, maximum: 100 } },
+      },
+    },
+    {
+      name: 'apkpub_preflight',
+      description: '预检 APK 与目标渠道，不上传',
+      inputSchema: { type: 'object', properties: publishProperties, required: ['app', 'apk'], additionalProperties: false },
+    },
+    {
+      name: 'apkpub_publish',
+      description: '正式发布前须经用户确认并传 confirmPublish=true。dryRun=true 仅预检',
+      inputSchema: {
+        type: 'object', additionalProperties: false,
         properties: {
-          app: { type: 'string', description: '应用包名' },
-          apk: { type: 'string', description: 'APK 文件或目录路径' },
-          channels: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string', minLength: 1 }, description: '省略时发布到全部启用渠道' },
-          desc: { type: 'string', description: '更新描述' },
-          dryRun: { type: 'boolean', description: '仅预检' },
-          parallel: { type: 'number', description: '并行数' },
+          ...publishProperties,
+          dryRun: { type: 'boolean' },
+          strictPreflight: { type: 'boolean', description: '全部渠道预检通过才开始上传' },
+          confirmPublish: { type: 'boolean', description: '用户已明确确认本次正式发布' },
         },
         required: ['app', 'apk'],
       },
@@ -108,7 +144,7 @@ export async function startMcpServer(): Promise<void> {
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: buildMcpTools() }));
 
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { name, arguments: args } = request.params;
     const params = (args ?? {}) as Record<string, unknown>;
 
@@ -137,19 +173,17 @@ export async function startMcpServer(): Promise<void> {
           const output = { ok: results.every((r) => !('error' in r)), results };
           return createMcpJsonResponse(output);
         }
+        case 'apkpub_history':
+          return createMcpJsonResponse({ ok: true, records: await listHistory(historySchema.parse(params)) });
+        case 'apkpub_preflight':
         case 'apkpub_publish': {
-          const { app, apk, channels: channelNames, desc, dryRun, parallel } = publishSchema.parse(params);
-          const appConfig = await loadConfig(app);
-          // 与 CLI 相同的发布前校验：更新描述非空、至少一个可用渠道
-          const { channels, updateDesc } = preparePublishInputs(appConfig, { channels: channelNames, desc });
-          const dispatcher = new Dispatcher();
-          const result = await dispatcher.dispatch({
-            appConfig,
-            channels,
-            apkPath: apk,
-            updateDesc,
-            dryRun,
-            parallel: parallel ?? 1,
+          const input = parsePublishRequest(params, name === 'apkpub_preflight');
+          const appConfig = await loadConfig(input.app);
+          const { channels, updateDesc } = await resolvePublishInputs(appConfig, input);
+          const result = await new Dispatcher().dispatch({
+            appConfig, channels, apkPath: input.apk, updateDesc, dryRun: input.dryRun,
+            strictPreflight: input.strictPreflight, retryOf: input.retryFailed, parallel: input.parallel,
+            signal: extra.signal,
           });
           return createMcpJsonResponse(result);
         }
@@ -166,7 +200,9 @@ export async function startMcpServer(): Promise<void> {
           return { content: [{ type: 'text', text: JSON.stringify({ error: `未知工具: ${name}` }) }], isError: true };
       }
     } catch (err) {
-      const apkErr = toApkpubError(err);
+      const apkErr = err instanceof z.ZodError
+        ? new ApkpubError({ code: ErrorCode.INVALID_ARGUMENT, message: '工具参数无效' })
+        : toApkpubError(err);
       return {
         content: [{ type: 'text', text: JSON.stringify({ error: apkErr.message, code: apkErr.code }) }],
         isError: true,

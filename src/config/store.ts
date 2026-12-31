@@ -165,7 +165,7 @@ const auditDirsReady = new Map<boolean, Promise<void>>();
 
 /** 写入审计日志 */
 export async function writeAuditLog(
-  entry: { action: string; appId: string; channels: string[]; versionCode?: number; result: string },
+  entry: { publishId?: string; action: string; appId: string; channels: string[]; versionCode?: number; result: string },
   debug = false,
 ): Promise<void> {
   let ready = auditDirsReady.get(debug);

@@ -15,6 +15,8 @@ describe('buildDescriptor', () => {
     expect(descriptor.version).toBe(PACKAGE_VERSION);
     expect(descriptor.agentWorkflow.length).toBeGreaterThan(0);
     expect(publish?.options.map((option) => option.name)).toEqual(expect.arrayContaining([
+      '--strict-preflight',
+      '--retry-failed',
       '--yes',
       '--no-progress',
       '--debug',

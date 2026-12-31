@@ -113,9 +113,9 @@ export class TaskLauncher {
     return this.resolvedFile;
   }
 
-  /** 解析 APK 信息 */
-  async prepare(): Promise<ApkInfo> {
-    const file = this.resolvedFile ?? (await this.selectFile());
+  /** 正式发布由编排器提供独立快照，未提供时沿用选中的文件 */
+  async prepare(snapshotPath?: string): Promise<ApkInfo> {
+    const file = snapshotPath ?? this.resolvedFile ?? (await this.selectFile());
     this.apkInfo = await this.parse(file);
     return this.apkInfo;
   }

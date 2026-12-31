@@ -1,3 +1,4 @@
+import { submitOnce } from '../submit.js';
 import { z } from 'zod';
 import { createReadStream } from 'node:fs';
 import FormData from 'form-data';
@@ -39,6 +40,20 @@ function buildSig(privateKey: string, hashes: { name: string; hash: string }[]):
 // 小米 API 响应缓存（带 TTL），避免单次发布内重复查询触发频率限制
 const queryCache = new MarketStateCache<{ state: MarketInfo; appName: string }>();
 
+function resolveAppName(apkInfo: UploadContext['apkInfo']): string {
+  const appName = queryCache.get(apkInfo.applicationId)?.appName || apkInfo.appName;
+  if (!appName) {
+    throw new ApkpubError({
+      code: ErrorCode.CHANNEL_STATE_FAILED,
+      channel: 'mi',
+      step: 'getAppInfo',
+      message: '无法获取应用名：小米接口未返回 appName，且 APK 中未解析到应用名',
+      retryable: false,
+    });
+  }
+  return appName;
+}
+
 export const miChannel: Channel = {
   name: 'mi',
   label: '小米',
@@ -47,7 +62,7 @@ export const miChannel: Channel = {
   credentialSchema: credSchema,
   async getMarketState(appId, config, options) {
     const cached = queryCache.get(appId);
-    if (cached) return cached.state;
+    if (cached && !options?.refresh) return cached.state;
     const creds = credSchema.parse(config);
     const signal = options?.signal;
     // 只读查询，网络抖动时整体重试
@@ -77,20 +92,14 @@ export const miChannel: Channel = {
   async validateCredentials(config) {
     credSchema.parse(config);
   },
+  preflight({ apkInfo }) {
+    resolveAppName(apkInfo);
+  },
   async upload(ctx: UploadContext) {
     const creds = credSchema.parse(ctx.config);
     ctx.onProgress({ step: 'getAppInfo' });
     await miChannel.getMarketState!(ctx.apkInfo.applicationId, ctx.config, { signal: ctx.signal });
-    const appName = queryCache.get(ctx.apkInfo.applicationId)?.appName || ctx.apkInfo.appName;
-    if (!appName) {
-      throw new ApkpubError({
-        code: ErrorCode.CHANNEL_STATE_FAILED,
-        channel: 'mi',
-        step: 'getAppInfo',
-        message: '无法获取应用名：小米接口未返回 appName，且 APK 中未解析到应用名',
-        retryable: false,
-      });
-    }
+    const appName = resolveAppName(ctx.apkInfo);
     const requestData = JSON.stringify({
       userName: creds.account,
       synchroType: 1,
@@ -111,13 +120,14 @@ export const miChannel: Channel = {
     form.append('RequestData', requestData);
     form.append('SIG', rsaEncrypt(sigData, creds.publicKey));
     const client = createHttpClient({ timeout: 600_000, signal: ctx.signal });
-    const resp = await client.post(PUSH_URL, form, {
+    const resp = await submitOnce('mi', client, {
+      method: 'POST', url: PUSH_URL, data: form,
       headers: form.getHeaders(),
       maxBodyLength: Infinity,
       onUploadProgress: (e) => {
         if (e.total) ctx.onProgress({ step: 'uploading', percent: Math.round((e.loaded / e.total) * 100) });
       },
-    });
+    }, 'result');
     checkMiResult(resp.data, '上传Apk', resp.status);
     ctx.onProgress({ step: 'done', percent: 100 });
     return { message: '提交成功' };

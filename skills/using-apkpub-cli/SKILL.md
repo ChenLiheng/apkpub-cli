@@ -65,6 +65,8 @@ apkpub publish --app com.example.app --apk ./app-release.apk \
 | `--apk` | 是 | APK 文件（单包）或目录（多渠道包，按文件名标识匹配，每个渠道须唯一匹配一个文件） |
 | `--desc` | 是* | 更新描述；*仅当配置中有 `extension.updateDesc` 时可省略 |
 | `--channels` | 否 | 省略则发布到全部启用渠道。指定时用逗号分隔，名称不能为空或重复。MCP 禁止传空数组，筛选结果为空时停止发布 |
+| `--strict-preflight` | 否 | 所有目标通过预检后才开始上传，任一预检失败则其他渠道跳过 |
+| `--retry-failed <publishId>` | 否 | 仅重试该正式任务明确失败的渠道，仍需提供原 APK 和描述 |
 | `--parallel [n]` | 否 | 并发渠道数，默认 1；只写 `--parallel` 不带值表示全部渠道并行 |
 | `--dry-run` | 否 | 仅预检（文件匹配、包名、版本号、审核状态），不上传 |
 | `--yes` | 否 | 跳过确认提示。提示只在交互终端出现，无 TTY 时不会阻塞；建议始终加上 |
@@ -107,6 +109,9 @@ apkpub config set com.example.app --channel oppo --enable true \
 {
   "ok": false,
   "dryRun": false,
+  "publishId": "61a33c6b-2f67-46c8-9aaf-16c54ae5eb88",
+  "startedAt": "2026-12-31T00:00:00.000Z",
+  "durationMs": 38200,
   "results": [
     { "name": "huawei", "label": "华为", "status": "success", "downloadUrl": "https://..." },
     { "name": "mi", "label": "小米", "status": "failed",
@@ -116,8 +121,10 @@ apkpub config set com.example.app --channel oppo --enable true \
 }
 ```
 
-- `results[].status`：`success` / `failed` / `skipped` / `dry_run`。
-- 单渠道失败不影响其他渠道，逐个检查 `results[]`。
+- 市场最终提交和自定义 HTTP 上传收到 3xx 时返回 `unknown`，不会跟随重定向。请先核实提交结果，并检查上传地址是否为最终 URL。
+- `results[].status`：`success` / `failed` / `skipped` / `dry_run` / `unknown`。出现 `unknown` 时 `ok=false`，`summary.unknown` 表示未知数量。先核对渠道后台，禁止直接重试。
+- 使用 `apkpub history --app <id> --json` 或 `apkpub history --id <publishId> --json` 查看本机正式任务。预检不写历史，未完成的记录不能直接重试。重试任务的 `retryOf` 指向原任务。
+- 默认逐渠道执行。开启严格预检后，只要一个目标预检失败，就会跳过其他渠道。若 `skipReason=strict_preflight_blocked`，修复后需重新运行原始命令，失败重试不会包括跳过的目标。逐个检查 `results[]`。
 
 ### 命令整体失败
 
@@ -143,10 +150,12 @@ apkpub config set com.example.app --channel oppo --enable true \
 | `SECRET_RESOLVE_FAILED` | 环境变量未设置或 `APKPUB_MASTER_KEY` 不对，请用户补齐，不要重试 |
 | `INVALID_ARGUMENT` | 检查 `--desc`、包名是否与 APK 一致等参数 |
 | `APK_NOT_FOUND` / `APK_AMBIGUOUS` | 目录模式下文件名未匹配或匹配多个，调整文件名或改为单文件 |
+| `PUBLISH_LOCKED` | 同一应用渠道已有发布任务，先检查其结果 |
+| `SUBMIT_RESULT_UNKNOWN` | 提交结果未知，查询市场后台，禁止重放 |
 | `VERSION_TOO_LOW` | versionCode 必须大于线上版本，需重新打包，不要重试 |
 | `CHANNEL_NOT_SUBMITTABLE` | 该市场正在审核上一个版本，等待审核结束，不要重试 |
 | `CHANNEL_AUTH_FAILED` | 凭证无效，先跑 `doctor` 排查 |
-| `retryable: true` 的错误 | 网络类问题，可稍后**只对该渠道**用 `--channels <name>` 重试 |
+| `retryable: true` 的错误 | 网络类问题，可稍后**只对该渠道**用 `--retry-failed <publishId> --channels <name>` 重试。上传仍失败时改用新任务 ID |
 
 **不要整批重发**：已成功的渠道再次发布会重复提交。重试时只带失败渠道。
 
@@ -196,9 +205,11 @@ apkpub config set com.example.app --channel oppo --enable true \
 | `apkpub_info` | `info` | `apk` |
 | `apkpub_status` | `status` | `app`, `channels?` |
 | `apkpub_doctor` | `doctor` | `app` |
-| `apkpub_publish` | `publish` | `app`, `apk`, `desc`, `channels?`, `dryRun?`, `parallel?` |
+| `apkpub_history` | `history` | `app?`, `id?`, `limit?` |
+| `apkpub_preflight` | `publish --dry-run` | `app`, `apk`, `desc`, `channels?`, `retryFailed?`, `parallel?` |
+| `apkpub_publish` | `publish` | `app`, `apk`, `desc`, `channels?`, `dryRun?`, `parallel?`, `strictPreflight?`, `retryFailed?`, 正式发布必传 `confirmPublish: true` |
 
-`apkpub_publish` 同样要求 `desc` 非空，并且同样遵守"先 `dryRun: true`、请用户确认、再正式发布"的流程。工具失败时返回 `isError: true`，内容为 `{ "error": "...", "code": "..." }`。
+正式调用前必须取得用户明确同意，禁止自行确认。`apkpub_publish` 同样要求 `desc` 非空，并且同样遵守"先 `dryRun: true`、请用户确认、再正式发布"的流程。工具失败时返回 `isError: true`，内容为 `{ "error": "...", "code": "..." }`。
 
 ## 注意事项
 

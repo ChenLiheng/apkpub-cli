@@ -48,6 +48,8 @@ export function printPublishResult(result: PublishResult): void {
   }
   process.stderr.write('\n' + table.toString() + '\n');
   const { summary } = result;
+  if (result.publishId) process.stderr.write(`任务 ID: ${result.publishId}（${result.durationMs}ms）\n`);
+  if (summary.unknown) process.stderr.write(pc.yellow(`结果未知: ${summary.unknown}，请先核实渠道状态\n`));
   process.stderr.write(
     pc.dim(`\n总计: ${summary.total} | 成功: ${pc.green(String(summary.success))} | 失败: ${pc.red(String(summary.failed))} | 跳过: ${summary.skipped}\n`),
   );

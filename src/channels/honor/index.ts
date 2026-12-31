@@ -1,3 +1,4 @@
+import { submitOnce } from '../submit.js';
 import { z } from 'zod';
 import path from 'node:path';
 import FormData from 'form-data';
@@ -275,10 +276,11 @@ export const honorChannel: Channel = {
       );
       checkHonorResult(descResp.data, 'updateDesc', descResp.status);
       ctx.onProgress({ step: 'submit' });
-      const submitResp = await client.post(`${BASE_URL}/openapi/v1/publish/submit-audit`, { releaseType: 1 }, {
+      const submitResp = await submitOnce('honor', client, {
+        method: 'POST', url: `${BASE_URL}/openapi/v1/publish/submit-audit`, data: { releaseType: 1 },
         headers: { Authorization: auth },
         params: { appId },
-      });
+      }, 'code');
       checkHonorResult(submitResp.data, 'submit', submitResp.status);
       ctx.onProgress({ step: 'done', percent: 100 });
       return { message: '提交审核成功' };

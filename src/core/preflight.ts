@@ -1,3 +1,4 @@
+import { retryTargets } from './history.js';
 import type { AppConfig } from '../config/schema.js';
 import type { Channel } from '../channels/Channel.js';
 import { resolveChannels } from '../channels/registry.js';
@@ -42,4 +43,14 @@ export function preparePublishInputs(
     });
   }
   return { channels, updateDesc };
+}
+
+/** CLI 与 MCP 在确认发布前解析实际重试范围，空集合不会回退到全部渠道 */
+export async function resolvePublishInputs(
+  appConfig: AppConfig,
+  options: { channels?: string[]; desc?: string; retryFailed?: string },
+): Promise<PublishInputs> {
+  if (options.retryFailed === undefined) return preparePublishInputs(appConfig, options);
+  const targets = await retryTargets(appConfig.applicationId, options.retryFailed, options.channels);
+  return preparePublishInputs(appConfig, { ...options, channels: targets.map((entry) => entry.name) });
 }

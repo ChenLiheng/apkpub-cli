@@ -1,3 +1,4 @@
+import { submitOnce } from '../submit.js';
 import { z } from 'zod';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -331,10 +332,11 @@ export const huaweiChannel: Channel = {
       );
       checkHwRet(descResp.data, 'updateDesc', '更新版本描述');
       ctx.onProgress({ step: 'submit' });
-      const submitResp = await client.post(`${BASE_URL}/api/publish/v2/app-submit`, null, {
+      const submitResp = await submitOnce('huawei', client, {
+        method: 'POST', url: `${BASE_URL}/api/publish/v2/app-submit`, data: null,
         headers: { client_id: creds.client_id, Authorization: `Bearer ${token}` },
         params: { appId },
-      });
+      }, 'ret.code');
       checkHwRet(submitResp.data, 'submit', '提交审核');
       ctx.onProgress({ step: 'done', percent: 100 });
       return { message: '提交审核成功' };

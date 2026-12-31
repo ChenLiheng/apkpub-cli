@@ -24,11 +24,23 @@ const COMMANDS = [
       { name: '--channels', required: false, description: '省略时发布到全部启用渠道，指定时名称不能为空或重复' },
       { name: '--desc', required: false, description: '更新描述；配置中未设置 extension.updateDesc 时必填（dry-run 同样）' },
       { name: '--parallel', required: false, description: '并行数' },
+      { name: '--strict-preflight', required: false, description: '全部预检通过后才上传' },
+      { name: '--retry-failed', required: false, description: '指定原任务 ID，仅重试明确失败的渠道' },
       { name: '--dry-run', required: false, description: '仅预检' },
       { name: '--yes', required: false, description: '跳过交互确认（仅终端交互模式下会提示确认）' },
       { name: '--json', required: false, description: 'JSON 输出' },
       { name: '--no-progress', required: false, description: '禁用进度显示' },
       { name: '--debug', required: false, description: '调试模式：在 stderr 输出调试日志' },
+    ],
+  },
+  {
+    name: 'history',
+    description: '按时间倒序查看本机正式发布任务',
+    options: [
+      { name: '--app', required: false, description: '按包名筛选' },
+      { name: '--id', required: false, description: '任务 ID' },
+      { name: '--limit', required: false, description: '条数 1 至 100，默认 20' },
+      { name: '--json', required: false, description: 'JSON 输出' },
     ],
   },
   {
@@ -77,9 +89,9 @@ const AGENT_WORKFLOW = [
   'apkpub_info 或 apkpub info <apk> --json',
   'apkpub_doctor 或 apkpub doctor --app <id> --json（CONFIG_NOT_FOUND 时先运行 apkpub init --name <名称> --app <id> --channels <渠道> --json）',
   'apkpub_status 或 apkpub status --app <id> --json',
-  'apkpub_publish dryRun=true 或 apkpub publish --app <id> --apk <path> --desc <描述> --dry-run --json --yes',
+  'apkpub_preflight 或 apkpub publish --app <id> --apk <path> --desc <描述> --dry-run --json --yes',
   '向用户确认版本、渠道与更新描述（正式发布提交到市场后无法撤回）',
-  'apkpub_publish dryRun=false 或 apkpub publish --app <id> --apk <path> --desc <描述> --json --yes --no-progress',
+  'apkpub_publish confirmPublish=true dryRun=false 或 apkpub publish --app <id> --apk <path> --desc <描述> --json --yes --no-progress',
 ];
 
 function defaultEnvName(channel: string, field: string): string {
@@ -102,6 +114,8 @@ export function buildDescriptor(): Record<string, unknown> {
     commands: COMMANDS,
     channels,
     agentWorkflow: AGENT_WORKFLOW,
+    publishStatuses: ['success', 'failed', 'unknown', 'skipped', 'dry_run'],
+    retryPolicy: 'unknown 不可重试，先检查市场。使用 history 查询任务，--retry-failed 仅选择明确失败渠道。',
     exitCodes: {
       [ExitCode.SUCCESS]: '全部成功',
       [ExitCode.INTERNAL]: '内部错误',
@@ -113,11 +127,23 @@ export function buildDescriptor(): Record<string, unknown> {
     },
     errorCodes: Object.values(ErrorCode),
     jsonSchema: {
+      history: {
+        ok: 'boolean',
+        records: [{
+          publishId: 'string', retryOf: 'string?', appId: 'string', startedAt: 'string',
+          durationMs: 'number', completed: 'boolean',
+          results: [{
+            name: 'string', status: 'string', skipReason: 'string?', versionCode: 'number?', sha256: 'string?',
+            code: 'string?', retryable: 'boolean?', attempted: 'boolean?',
+          }],
+        }],
+      },
       publishResult: {
         ok: 'boolean',
+        publishId: 'string', retryOf: 'string?', startedAt: 'string', durationMs: 'number',
         dryRun: 'boolean',
-        results: [{ name: 'string', status: 'string', downloadUrl: 'string?', error: 'object?' }],
-        summary: { total: 'number', success: 'number', failed: 'number', skipped: 'number' },
+        results: [{ name: 'string', status: 'string', skipReason: 'string?', downloadUrl: 'string?', error: 'object?' }],
+        summary: { total: 'number', success: 'number', failed: 'number', skipped: 'number', unknown: 'number?' },
       },
     },
   };
