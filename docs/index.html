@@ -3,283 +3,22 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>apkpub-cli — 一条命令发布 APK 到各大应用市场</title>
+<title>apkpub-cli — 一条命令发布 APK 到六大应用市场</title>
 <meta name="description" content="apkpub-cli：把已签名的 APK 并行发布到华为、荣耀、小米、OPPO、VIVO、应用宝和自定义 OSS / HTTP 渠道。支持本地终端、CI/CD 与 AI Agent（MCP）。">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
-<style>
-*,*::before,*::after{box-sizing:border-box}
-*{margin:0;padding:0}
-:root{
-  --bg:#E8EAED;          /* 铝灰：页面底色 */
-  --bg-2:#DDE0E4;
-  --paper:#F6F7F8;
-  --ink:#0F1216;
-  --ink-2:#3A4048;
-  --mute:#6B727C;
-  --line:#C9CED4;
-  --board:#14171C;       /* 发布看板 */
-  --board-2:#1B1F25;
-  --board-line:#2A2F37;
-  --board-text:#C9CFD8;
-  --board-mute:#6E7682;
-  --flap:#FFCC33;        /* 信号黄：唯一强调色 */
-  --flap-ink:#1A1400;
-  --ok:#43C97F;
-  --err:#FF6A55;
-  --sans:"Noto Sans SC",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
-  --display:"Archivo","Noto Sans SC",sans-serif;
-  --mono:"JetBrains Mono","SFMono-Regular",Menlo,Consolas,monospace;
-  --max:1200px;
-  --ease:cubic-bezier(.2,.8,.2,1);
-}
-html{scroll-behavior:smooth;-webkit-font-smoothing:antialiased}
-body{font-family:var(--sans);background:var(--bg);color:var(--ink);line-height:1.6;overflow-x:hidden}
-a{color:inherit}
-button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
-code,.mono{font-family:var(--mono)}
-:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:2px}
-.wrap{width:min(var(--max),calc(100% - 48px));margin-inline:auto}
-.skip{position:absolute;left:16px;top:-60px;background:var(--ink);color:#fff;padding:8px 12px;z-index:100}
-.skip:focus{top:12px}
-
-/* ---------- 导航 ---------- */
-.nav{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid transparent;transition:border-color .3s}
-.nav.scrolled{border-bottom-color:var(--line)}
-.nav-in{height:60px;display:flex;align-items:center;justify-content:space-between;gap:20px}
-.logo{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:var(--display);font-weight:800;font-stretch:112%;font-size:17px;letter-spacing:-.01em}
-.logo-mark{width:22px;height:22px;display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
-.logo-mark i{background:var(--ink);border-radius:1px}
-.logo-mark i:nth-child(2),.logo-mark i:nth-child(4),.logo-mark i:nth-child(6),.logo-mark i:nth-child(8){background:var(--flap)}
-.nav-links{display:flex;align-items:center;gap:26px;list-style:none;font-size:14px}
-.nav-links a{text-decoration:none;color:var(--ink-2)}
-.nav-links a:hover{color:var(--ink)}
-.nav-gh{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border:1px solid var(--ink);border-radius:999px;color:var(--ink)!important;font-weight:500}
-.nav-gh:hover{background:var(--ink);color:var(--bg)!important}
-
-/* ---------- 首屏 ---------- */
-.hero{position:relative;padding:96px 0 96px;isolation:isolate;overflow:hidden}
-.hero>.wrap{position:relative;z-index:1}
-.hero-bg{position:absolute;inset:0;z-index:0;width:100%;height:100%;pointer-events:none;opacity:0;animation:fade 1.6s ease .2s forwards;
-  -webkit-mask-image:radial-gradient(ellipse 34% 30% at 50% 26%,rgba(0,0,0,.08) 0%,rgba(0,0,0,.08) 60%,#000 100%),linear-gradient(to bottom,#000 0%,#000 45%,transparent 80%);
-  -webkit-mask-composite:source-in;
-  mask-image:radial-gradient(ellipse 34% 30% at 50% 26%,rgba(0,0,0,.08) 0%,rgba(0,0,0,.08) 60%,#000 100%),linear-gradient(to bottom,#000 0%,#000 45%,transparent 80%);
-  mask-composite:intersect}
-.hero-head{display:flex;flex-direction:column;align-items:center;text-align:center}
-.hero h1{font-family:var(--display);font-weight:900;font-size:clamp(34px,4.8vw,64px);line-height:1.3;letter-spacing:0}
-.hero h1 .line{display:block;overflow:hidden;padding-bottom:.06em}
-.hero h1 .line>span{display:inline-block;transform:translateY(105%);animation:rise .9s var(--ease) .1s forwards}
-.hero h1 .line:nth-child(2)>span{animation-delay:.2s}
-.hero h1 mark{background:none;color:inherit;position:relative;white-space:nowrap}
-.hero h1 mark::after{content:"";position:absolute;left:-.04em;right:-.04em;bottom:.06em;height:.3em;background:var(--flap);z-index:-1;transform-origin:left;transform:scaleX(0);animation:wipe .7s var(--ease) .9s forwards}
-@keyframes rise{to{transform:none}}
-@keyframes wipe{to{transform:scaleX(1)}}
-@keyframes fade{to{opacity:1}}
-.hero-sub{margin-top:20px;max-width:34em;text-wrap:balance;font-size:18px;color:var(--ink-2);opacity:0;animation:fade .8s ease .45s forwards}
-
-.install{margin-top:34px;display:flex;flex-wrap:wrap;justify-content:center;align-items:stretch;gap:12px;opacity:0;animation:fade .8s ease .6s forwards}
-.inst{background:var(--ink);border-radius:12px;width:420px;max-width:100%;text-align:left;box-shadow:0 18px 40px -24px rgba(15,18,22,.6)}
-.inst-tabs{display:flex;gap:2px;padding:6px 6px 0}
-.inst-tab{height:28px;padding:0 12px;border-radius:6px;font-family:var(--mono);font-size:12px;color:#8A929E;transition:color .2s,background .2s}
-.inst-tab:hover{color:#EDEFF2}
-.inst-tab[aria-selected="true"]{background:#262B33;color:#EDEFF2}
-.cmd{display:flex;align-items:center;justify-content:space-between;gap:14px;color:#EDEFF2;font-family:var(--mono);font-size:15px;padding:0 8px 0 18px;height:52px}
-.cmd>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cmd .p{color:var(--flap)}
-.copy{flex-shrink:0;height:34px;padding:0 12px;border-radius:7px;background:#262B33;color:#C9CFD8;font-family:var(--mono);font-size:12px;transition:background .2s}
-.copy:hover{background:#333944;color:#fff}
-.copy.done{background:var(--flap);color:var(--flap-ink)}
-.targets{margin-top:30px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 22px;font-size:14px;font-weight:500;color:var(--ink-2);opacity:0;animation:fade .8s ease .75s forwards}
-.targets small{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--mute)}
-.targets i{width:4px;height:4px;border-radius:50%;background:var(--line)}
-
-/* ---------- 发布看板（招牌元素） ---------- */
-.board-wrap{margin-top:64px;perspective:1800px;opacity:0;transform:translateY(32px);animation:boardIn 1.1s var(--ease) .85s forwards}
-.board-wrap .board{transform:rotateX(var(--tilt,0deg));transform-origin:50% 100%;will-change:transform}
-@keyframes boardIn{to{opacity:1;transform:none}}
-.board{background:var(--board);color:var(--board-text);border-radius:14px;overflow:hidden;box-shadow:0 40px 80px -40px rgba(15,18,22,.55),0 0 0 1px #000}
-.board-head{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 22px;border-bottom:1px solid var(--board-line);font-family:var(--mono);font-size:12px;color:var(--board-mute)}
-.board-head b{color:var(--flap);font-weight:700;letter-spacing:.12em}
-.board-head .clock{color:var(--board-text)}
-.term{padding:18px 22px 14px;font-family:var(--mono);font-size:14px;line-height:1.7;border-bottom:1px solid var(--board-line);min-height:88px;white-space:pre-wrap;word-break:break-all}
-.term .p{color:var(--flap)}
-.term .caret{display:inline-block;width:.6em;height:1.1em;background:var(--board-text);vertical-align:-.18em;animation:blink 1s steps(1) infinite}
-.term .note{color:var(--board-mute)}
-@keyframes blink{50%{opacity:0}}
-
-.lanes{list-style:none}
-.lane-h,.lane{display:grid;grid-template-columns:150px 130px 170px 1fr 120px;gap:18px;align-items:center;padding:0 22px}
-.lane-h{height:36px;font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--board-mute);text-transform:uppercase;border-bottom:1px solid var(--board-line)}
-.lane{height:58px;border-bottom:1px solid var(--board-line);font-family:var(--mono);font-size:13px;transition:background .3s}
-.lane:last-child{border-bottom:0}
-.lane.active{background:var(--board-2)}
-.lane-name{display:flex;align-items:baseline;gap:10px}
-.lane-name strong{font-family:var(--sans);font-weight:700;font-size:16px;color:#F2F4F7}
-.lane-name span{color:var(--board-mute);font-size:12px}
-.lane-ver{color:var(--board-mute)}
-.lane-ver em{font-style:normal;color:var(--board-text)}
-.lane-step{color:var(--board-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lane-step.retry{color:var(--err)}
-.bar{position:relative;height:6px;background:#242830;border-radius:3px;overflow:hidden}
-.bar i{position:absolute;inset:0;background:var(--flap);transform-origin:left;transform:scaleX(0);transition:transform .25s linear}
-.lane.ok .bar i{background:var(--ok)}
-.lane.fail .bar i{background:var(--err)}
-.flap{justify-self:end;display:inline-flex;align-items:center;justify-content:center;min-width:96px;height:28px;padding:0 10px;background:#0B0D10;border:1px solid #2B3038;border-radius:4px;color:var(--board-text);font-family:var(--sans);font-weight:700;font-size:13px;letter-spacing:.08em;position:relative;overflow:hidden}
-.flap::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#000;opacity:.7}
-.flap.y{color:var(--flap)}
-.flap.g{color:var(--ok)}
-.flap.r{color:var(--err)}
-
-.board-foot{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 22px;border-top:1px solid var(--board-line);font-family:var(--mono);font-size:12px;color:var(--board-mute);min-height:52px}
-.board-foot .sum{color:var(--board-text);opacity:0;transition:opacity .4s}
-.board-foot .sum.show{opacity:1}
-.board-foot .sum b{color:var(--ok);font-weight:700}
-.replay{display:inline-flex;align-items:center;gap:8px;color:var(--board-text);padding:6px 10px;border:1px solid var(--board-line);border-radius:6px;font-family:var(--mono);font-size:12px}
-.replay:hover{border-color:var(--board-mute)}
-.board-caption{margin-top:14px;font-size:13px;color:var(--mute)}
-
-/* ---------- 通用段落 ---------- */
-.sec{padding:120px 0}
-.sec-label{font-family:var(--mono);font-size:12px;color:var(--mute);margin-bottom:18px}
-.sec-label::before{content:"$ ";color:var(--ink)}
-.sec h2{font-family:var(--display);font-weight:700;font-size:clamp(28px,3.6vw,46px);line-height:1.35;letter-spacing:.01em;max-width:16em;text-wrap:balance}
-.sec-lead{margin-top:20px;line-height:1.8;max-width:36em;font-size:17px;color:var(--ink-2)}
-.reveal{opacity:0;transform:translateY(28px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
-.reveal.in{opacity:1;transform:none}
-
-/* ---------- 对比 ---------- */
-.versus{margin-top:56px;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--ink)}
-.versus>div{padding:28px 32px 0 0}
-.versus>div+div{padding-left:32px;border-left:1px solid var(--line)}
-.versus h3{font-size:15px;font-weight:700;margin-bottom:18px}
-.versus .before h3{color:var(--mute)}
-.chores{list-style:none;display:grid;gap:10px;font-size:15px;color:var(--mute)}
-.chores li{display:flex;gap:12px}
-.chores li span{font-family:var(--mono);font-size:12px;min-width:48px;padding-top:3px}
-.chores s{text-decoration-color:var(--err);text-decoration-thickness:1.5px}
-.after pre{font-family:var(--mono);font-size:14px;line-height:1.8;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:18px 20px;overflow-x:auto}
-.after pre .p{color:var(--mute)}
-.after p{margin-top:16px;font-size:15px;color:var(--ink-2)}
-
-/* ---------- 发布链路（真实顺序，使用编号） ---------- */
-.pipe{background:var(--paper);border-block:1px solid var(--line)}
-.pipe-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:64px;align-items:start}
-.pipe-sticky{position:sticky;top:120px}
-.steps{list-style:none;position:relative;padding-left:44px}
-.steps::before{content:"";position:absolute;left:11px;top:10px;bottom:10px;width:2px;background:var(--line)}
-.steps .fill{position:absolute;left:11px;top:10px;width:2px;height:0;background:var(--ink);transition:height .15s linear}
-.step{position:relative;padding:18px 0 26px}
-.step::before{content:attr(data-n);position:absolute;left:-44px;top:18px;width:24px;height:24px;border-radius:50%;background:var(--paper);border:2px solid var(--line);font-family:var(--mono);font-size:11px;display:grid;place-items:center;color:var(--mute);transition:all .3s}
-.step.lit::before{border-color:var(--ink);background:var(--ink);color:var(--paper)}
-.step h3{font-size:18px;font-weight:700;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.step h3 code{font-size:12px;font-weight:400;color:var(--mute)}
-.step p{margin-top:4px;color:var(--ink-2);font-size:15px;max-width:32em}
-.step.guard h3::after{content:"拦截点";font-size:11px;font-weight:700;letter-spacing:.06em;padding:2px 8px;border-radius:4px;background:var(--flap);color:var(--flap-ink)}
-.step.guard p b{font-weight:700;color:var(--ink)}
-
-/* ---------- 三种调用方 ---------- */
-.modes{margin-top:56px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:0;border:1px solid var(--ink);border-radius:14px;overflow:hidden;background:var(--paper)}
-.mode-tabs{display:flex;flex-direction:column;border-right:1px solid var(--line)}
-.mode-tab{text-align:left;padding:22px 24px;border-bottom:1px solid var(--line);transition:background .2s}
-.mode-tab:last-child{border-bottom:0}
-.mode-tab strong{display:block;font-size:17px}
-.mode-tab span{display:block;font-size:13px;color:var(--mute);margin-top:2px}
-.mode-tab[aria-selected="true"]{background:var(--ink);color:#fff}
-.mode-tab[aria-selected="true"] span{color:#A9B0BA}
-.mode-tab:not([aria-selected="true"]):hover{background:var(--bg)}
-.mode-panel{display:none;padding:28px;min-width:0}
-.mode-panel.active{display:block;animation:fade .4s ease}
-.mode-panel p{font-size:15px;color:var(--ink-2);margin-bottom:16px;max-width:40em}
-.code{background:var(--board);color:#D6DBE2;border-radius:10px;padding:20px 22px;font-family:var(--mono);font-size:13px;line-height:1.75;overflow-x:auto;white-space:pre}
-.code .c{color:#6E7682}
-.code .y{color:var(--flap)}
-.code .g{color:var(--ok)}
-.code .r{color:var(--err)}
-
-/* ---------- 退出码 ---------- */
-.exit-grid{margin-top:56px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:start}
-.exit-table{width:100%;border-collapse:collapse;font-size:15px}
-.exit-table td{padding:14px 0;border-bottom:1px solid var(--line);vertical-align:top}
-.exit-table tr:first-child td{border-top:1px solid var(--ink)}
-.exit-table td:first-child{width:72px;font-family:var(--display);font-weight:900;font-size:28px;line-height:1;font-stretch:110%}
-.exit-table td small{display:block;font-family:var(--mono);font-size:12px;color:var(--mute);margin-top:2px}
-.exit-table tr{transition:background .2s}
-.exit-table tr:hover td:first-child{color:#B38A00}
-
-/* ---------- 渠道 ---------- */
-.chan-list{margin-top:56px;border-top:1px solid var(--ink)}
-.chan{display:grid;grid-template-columns:180px 140px 1fr auto;gap:24px;align-items:baseline;padding:20px 0;border-bottom:1px solid var(--line);transition:padding .3s var(--ease)}
-.chan:hover{padding-left:12px}
-.chan strong{font-size:22px;font-weight:900}
-.chan code{font-size:13px;color:var(--ink-2)}
-.chan .cred{font-family:var(--mono);font-size:12px;color:var(--mute)}
-.chan .tag{font-family:var(--mono);font-size:12px;color:var(--mute)}
-.chan.custom strong::after{content:"";display:inline-block;width:8px;height:8px;background:var(--flap);border-radius:50%;margin-left:10px;vertical-align:middle}
-
-/* ---------- 安全 ---------- */
-.safe{margin-top:56px;display:grid;grid-template-columns:repeat(3,1fr);gap:36px 40px}
-.safe div{border-top:1px solid var(--line);padding-top:16px}
-.safe h3{font-size:16px;font-weight:700;margin-bottom:6px}
-.safe p{font-size:14px;color:var(--ink-2)}
-
-/* ---------- 收尾 ---------- */
-.end{background:var(--board);color:#EDEFF2;padding:120px 0 64px}
-.end h2{font-family:var(--display);font-weight:700;font-size:clamp(34px,5vw,64px);line-height:1.3;letter-spacing:.01em}
-.end h2 em{font-style:normal;color:var(--flap)}
-.end-grid{margin-top:56px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
-.end-card{border:1px solid var(--board-line);border-radius:12px;padding:22px;min-width:0}
-.end-card h3{font-size:15px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
-.end-card pre{font-family:var(--mono);font-size:13px;line-height:1.75;color:#C9CFD8;white-space:pre-wrap;word-break:break-word}
-.end-card pre .c{color:#6E7682}
-.end-card .copy{flex-shrink:0}
-footer{background:var(--board);color:var(--board-mute);border-top:1px solid var(--board-line);padding:28px 0;font-size:13px}
-.foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
-.foot nav{display:flex;gap:20px;flex-wrap:wrap}
-.foot a{text-decoration:none}
-.foot a:hover{color:#fff}
-
-/* ---------- 响应式 ---------- */
-@media (max-width:1000px){
-  .nav-links li:not(:last-child){display:none}
-  .lane-h,.lane{grid-template-columns:120px 1fr 110px;gap:12px}
-  .lane-ver,.lane-h .c-ver,.lane-step,.lane-h .c-step{display:none}
-  .pipe-grid,.exit-grid,.end-grid{grid-template-columns:1fr;gap:40px}
-  .pipe-sticky{position:static}
-  .modes{grid-template-columns:1fr}
-  .mode-tabs{flex-direction:row;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto}
-  .mode-tab{flex:1;min-width:140px;border-bottom:0;border-right:1px solid var(--line);padding:16px}
-  .mode-tab:last-child{border-right:0}
-  .safe{grid-template-columns:1fr 1fr}
-  .chan{grid-template-columns:100px 1fr;gap:4px 16px}
-  .chan .cred{grid-column:2}
-  .chan .tag{display:none}
-}
-@media (max-width:640px){
-  .wrap{width:calc(100% - 32px)}
-  .hero{padding:48px 0 64px}
-  .board-wrap{margin-top:48px}
-  .hero-sub{font-size:16px}
-  .inst{width:100%}
-    .sec{padding:80px 0}
-  .cmd{font-size:13px}
-  .term{font-size:12px;padding:14px 16px}
-  .lane-h,.lane,.board-head,.board-foot{padding-left:16px;padding-right:16px}
-  .lane-h,.lane{grid-template-columns:84px 1fr 86px}
-  .flap{min-width:76px;font-size:12px}
-  .lane-name span{display:none}
-  .versus{grid-template-columns:1fr}
-  .versus>div+div{padding-left:0;border-left:0;border-top:1px solid var(--line);margin-top:28px}
-  .safe{grid-template-columns:1fr}
-  .mode-panel{padding:18px}
-  .board-head .clock{display:none}
-}
-@media (prefers-reduced-motion:reduce){
-  html{scroll-behavior:auto}
-  *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}
-  .reveal{opacity:1;transform:none}
-}
-</style>
+<link rel="icon" href="./favicon.svg">
+<link rel="canonical" href="https://chenliheng.github.io/apkpub-cli/">
+<meta property="og:title" content="apkpub-cli · 一条命令发布到六大应用市场">
+<meta property="og:description" content="在线模拟 APK 多渠道发布、严格预检与失败恢复。支持本地终端、CI/CD 和 AI Agent。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://chenliheng.github.io/apkpub-cli/">
+<meta property="og:image" content="https://chenliheng.github.io/apkpub-cli/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  try { theme = localStorage.getItem('apkpub-theme') || theme; } catch {}
+  document.documentElement.dataset.theme = theme;
+</script>
+<link rel="stylesheet" href="./site.css">
 </head>
 <body>
 <a class="skip" href="#main">跳到主要内容</a>
@@ -290,29 +29,38 @@ footer{background:var(--board);color:var(--board-mute);border-top:1px solid var(
       <span class="logo-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
       apkpub
     </a>
-    <ul class="nav-links">
+    <button id="theme" aria-label="切换深色模式">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path class="moon" d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/>
+        <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+      </svg>
+    </button>
+    <button id="menu" aria-expanded="false" aria-controls="links">菜单</button>
+    <ul class="nav-links" id="links">
+      <li><a href="#demo">在线体验</a></li>
       <li><a href="#flow">发布链路</a></li>
       <li><a href="#modes">使用方式</a></li>
       <li><a href="#channels">渠道</a></li>
       <li><a href="#start">安装</a></li>
+      <li><a href="https://github.com/ChenLiheng/apkpub-cli#readme">文档 ↗</a></li>
       <li><a class="nav-gh" href="https://github.com/ChenLiheng/apkpub-cli" target="_blank" rel="noreferrer">
         <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
-        GitHub</a></li>
+        GitHub<span id="stars" hidden></span></a></li>
     </ul>
   </div>
+  <div id="reading" aria-hidden="true"></div>
 </header>
 
 <main id="main">
   <!-- 首屏 -->
   <section class="hero">
-    <canvas class="hero-bg" id="heroBg" aria-hidden="true"></canvas>
     <div class="wrap">
       <div class="hero-head">
         <h1>
           <span class="line"><span>一条命令</span></span>
-          <span class="line"><span>发布到<mark>各大应用市场</mark></span></span>
+          <span class="line"><span>发布到<mark>六大应用市场</mark></span></span>
         </h1>
-        <p class="hero-sub">多渠道并行上传，发布前自动校验包名与版本号。<br>支持本地终端、CI/CD 与 AI Agent。</p>
+        <p class="hero-sub">自动匹配渠道包，校验版本，并行提交审核。<br>支持本地终端、CI/CD 与 AI Agent。</p>
         <div class="install">
           <div class="inst">
             <div class="inst-tabs" role="tablist" aria-label="安装方式">
@@ -323,54 +71,67 @@ footer{background:var(--board);color:var(--board-mute);border-top:1px solid var(
             <div class="cmd"><span id="instCmd"><span class="p">$</span> npm i -g apkpub-cli</span><button class="copy" id="instCopy" data-text="npm i -g apkpub-cli">复制</button></div>
           </div>
         </div>
-        <div class="targets" aria-label="支持的渠道">
-          <small>支持</small><span>华为</span><i></i><span>荣耀</span><i></i><span>小米</span><i></i><span>OPPO</span><i></i><span>VIVO</span><i></i><span>应用宝</span><i></i><span>阿里云 OSS</span><i></i><span>HTTP</span>
-        </div>
+        <div class="actions"><a class="primary" href="#demo">▶　在线体验</a><a href="#start">快速开始 →</a><a class="version" href="https://www.npmjs.com/package/apkpub-cli" id="version">npm ↗</a></div>
       </div>
-
-      <div class="board-wrap">
-        <div class="board" role="img" aria-label="演示：apkpub 同时向五个市场发布同一个 APK，OPPO 上传时网络错误后自动重试成功，最终全部提交，退出码 0">
-          <div class="board-head">
-            <span><b>PUBLISHING</b>&nbsp;&nbsp;com.example.app · 2.1.5 (215)</span>
-            <span class="clock" id="clock">00:00.0</span>
-          </div>
-          <div class="term" id="term" aria-hidden="true"></div>
-          <div class="lane-h" aria-hidden="true"><span>渠道</span><span class="c-ver">versionCode</span><span class="c-step">当前步骤</span><span>进度</span><span style="justify-self:end">状态</span></div>
-          <ul class="lanes" id="lanes" aria-hidden="true"></ul>
-          <div class="board-foot">
-            <span class="sum" id="sum" aria-hidden="true"></span>
-            <button class="replay" id="replay" type="button">↻ 重播</button>
-          </div>
-        </div>
-        <p class="board-caption" style="text-align:center">演示动画，步骤名称与实际发布流程一致。</p>
+      <div class="network" aria-label="APK 分发到六大应用市场">
+        <svg viewBox="0 0 600 340" aria-hidden="true">
+          <defs>
+            <g id="layer" stroke="#171819" stroke-width="2.4" stroke-linejoin="round">
+              <path fill="#e6aa00" d="M-85 0v17l85 46 85-46V0"/>
+              <path fill="#ffd54c" d="M-85 0v17l85 46V45Z"/>
+              <path fill="currentColor" d="M-85 0 0-45 85 0 0 45Z"/>
+            </g>
+            <g id="pins" stroke="#171819" stroke-width="2" fill="#fc3">
+              <path id="pin" d="M-97 9l-12 7v9l10 5 12-7v-9Z"/>
+              <use href="#pin" x="17" y="9"/><use href="#pin" x="34" y="18"/>
+              <use href="#pin" x="51" y="27"/><use href="#pin" x="68" y="36"/>
+            </g>
+          </defs>
+          <g id="wires"></g>
+          <g transform="translate(300 195)">
+            <path fill="#0002" d="M-114 32 0 94 114 32 0-31Z"/>
+            <use href="#layer" transform="scale(1.22 1.15)" color="#46494f"/>
+            <use href="#pins"/><use href="#pins" transform="scale(-1 1)"/>
+            <use href="#layer" y="-21" color="#ffcf29"/>
+            <use href="#layer" y="-51" color="#fff5c2"/>
+            <g class="lid">
+              <use href="#layer" y="-81" color="#ffda39"/>
+              <text transform="translate(0 -73) skewY(-13)" text-anchor="middle" fill="#171819" font-size="32" font-weight="900">APK</text>
+            </g>
+          </g>
+        </svg>
       </div>
     </div>
   </section>
-
-  <!-- 对比 -->
-  <section class="sec">
-    <div class="wrap">
-      <p class="sec-label reveal">对比</p>
-      <h2 class="reveal">五个后台，一次完成</h2>
-      <div class="versus reveal">
-        <div class="before">
-          <h3>手动发布</h3>
-          <ul class="chores">
-            <li><span>× 5</span><s>登录开发者后台</s></li>
-            <li><span>× 5</span><s>进入应用的版本管理</s></li>
-            <li><span>× 5</span><s>上传 APK</s></li>
-            <li><span>× 5</span><s>填写更新说明</s></li>
-            <li><span>× 5</span><s>提交审核并跟进状态</s></li>
-            <li><span>风险</span><s>传错安装包，或版本号未更新</s></li>
-          </ul>
-        </div>
-        <div class="after">
-          <h3>使用 apkpub</h3>
-<pre><span class="p">$</span> apkpub publish --app com.example.app \
-    --apk ./apks/ --desc "修复已知问题" --yes</pre>
-          <p>将各渠道的安装包放在同一目录，apkpub 根据文件名中的渠道标识（HUAWEI、MI、OPPO 等）自动匹配，并行上传并提交审核。包名或版本号有误时，会在上传前终止。</p>
-        </div>
+  <section class="wrap board-wrap" id="demo" aria-label="在线体验">
+    <div class="board">
+      <div class="board-head">
+        <h2><span>&gt;_</span> 发布模拟器</h2>
+        <span>仅在浏览器中模拟，不读取或上传文件</span>
+        <b id="state">READY</b><time id="clock">0.0s</time>
       </div>
+      <div class="controls">
+        <label>场景<select id="scenario">
+          <option value="ok">正常发布</option>
+          <option value="version">版本过低</option>
+          <option value="strict">严格预检拦截</option>
+          <option value="network">网络异常与重试</option>
+          <option value="partial">上传失败与恢复</option>
+          <option value="unknown">提交结果未知</option>
+        </select></label>
+        <label>安装包<select id="apk"><option value="./app.apk">共用一个 APK</option><option value="./apks/">多渠道包目录</option></select></label>
+        <button id="reset" class="replay">重置</button>
+        <button class="primary" id="play">▶　开始模拟</button>
+      </div>
+      <div class="command"><code id="command"></code><button class="copy" data-target="command" id="copyCmd">复制预检</button></div>
+      <div class="lane-h"><label><input type="checkbox" id="all" checked>应用渠道</label><span class="c-ver">线上 → 本地</span><span class="c-step">步骤</span><span>发布进度</span><span>状态</span></div>
+      <ul class="lanes" id="lanes"></ul>
+      <div class="board-foot">
+        <span id="summary" role="status"></span>
+        <button class="replay" id="retry" hidden>仅重试失败渠道</button>
+        <button class="replay" id="json" aria-expanded="false" aria-controls="result" disabled>查看 JSON</button>
+      </div>
+      <pre id="result" hidden></pre>
     </div>
   </section>
 
@@ -380,19 +141,16 @@ footer{background:var(--board);color:var(--board-mute);border-top:1px solid var(
       <div class="pipe-sticky">
         <p class="sec-label reveal">发布流程</p>
         <h2 class="reveal">先校验，再上传</h2>
-        <p class="sec-lead reveal">每个渠道独立执行以下步骤，单个渠道失败不影响其他渠道。</p>
+        <p class="sec-lead reveal">默认逐渠道校验。正式发布加上 <code>--strict-preflight</code>，所有目标通过预检后才会开始上传。</p>
+        <div class="trace"><div><i></i><i></i><i></i> apkpub · 发布示例</div><pre id="trace"></pre></div>
       </div>
       <ol class="steps" id="steps">
         <li class="fill" id="fill" aria-hidden="true"></li>
-        <li class="step" data-n="1"><h3>读取应用配置 <code>~/.apkpub/apps/&lt;包名&gt;.json</code></h3><p>每个应用对应一份配置文件，目录权限 0700，文件权限 0600。</p></li>
-        <li class="step" data-n="2"><h3>解析凭证</h3><p>依次从环境变量、系统 Keychain、加密配置中读取，使用明文时给出警告。</p></li>
-        <li class="step" data-n="3"><h3>匹配安装包</h3><p>传入单个 APK 时所有渠道共用；传入目录时按文件名标识为每个渠道匹配。</p></li>
-        <li class="step" data-n="4"><h3>解析 APK</h3><p>读取包名、versionName 和 versionCode。</p></li>
-        <li class="step guard" data-n="5"><h3>校验包名</h3><p>包名与配置不一致时<b>终止该渠道</b>，避免错发到其他应用。</p></li>
-        <li class="step" data-n="6"><h3>查询线上版本</h3><p>通过市场接口获取当前在架版本。</p></li>
-        <li class="step guard" data-n="7"><h3>校验 versionCode</h3><p>versionCode 须<b>大于线上版本</b>，否则不上传，并返回 <code>VERSION_TOO_LOW</code>。</p></li>
-        <li class="step" data-n="8"><h3>上传并提交审核</h3><p>网络错误和超时自动重试。使用 <code>--dry-run</code> 时在此步骤前结束，仅做校验。</p></li>
-        <li class="step" data-n="9"><h3>记录审计日志</h3><p>保存每个渠道的发布结果，便于事后追溯。</p></li>
+        <li class="step" data-n="1" data-log="配置已读取 · 凭证已解析"><h3>读取配置与凭证</h3><p>按包名读取本地配置。凭证可来自环境变量、系统钥匙串或加密配置。</p></li>
+        <li class="step" data-n="2" data-log="app-MI.apk · com.example.app"><h3>自动匹配渠道包</h3><p>可共用一个已签名的 APK，或按文件名标识从目录中为每个渠道匹配唯一安装包。</p></li>
+        <li class="step guard" data-n="3" data-log="包名匹配 · versionCode 213 → 215"><h3>核对包名、版本与审核状态</h3><p>包名须与配置一致。能查到线上版本时，versionCode 必须更高。应用宝由服务端校验版本。</p></li>
+        <li class="step" data-n="4" data-log="huawei · mi · oppo 并行上传"><h3>并行上传并提交审核</h3><p>使用 <code>--parallel 3</code> 同时处理三个渠道。只想检查时使用 <code>--dry-run</code>，不会上传。</p></li>
+        <li class="step" data-n="5" data-log="已提交 2 · 失败 1 · exit 4"><h3>按任务追踪与恢复</h3><p>用 <code>apkpub history</code> 核实结果。修复后用 <code>--retry-failed</code> 重试明确失败的渠道。结果未知时先核实市场后台。</p></li>
       </ol>
     </div>
   </section>
@@ -422,17 +180,13 @@ footer{background:var(--board);color:var(--board-mute);border-top:1px solid var(
 <span class="y">?</span> 确认发布？ <span class="c">(Y/n)</span></div>
         </div>
         <div class="mode-panel" role="tabpanel" id="p-ci" aria-labelledby="t-ci" hidden>
-          <p>使用 <code>--json</code> 时，结果输出到 stdout，进度和日志输出到 stderr，可直接交给 <code>jq</code> 等工具处理。非交互环境下不会请求确认。</p>
-<div class="code"><span class="c">$</span> apkpub publish --app com.example.app --apk ./apks/ \
-    --desc "CI 自动发布" --json --no-progress | jq .summary
-{
-  "total": 5,
-  "success": <span class="g">4</span>,
-  "failed": <span class="r">1</span>,
-  "skipped": 0
-}
-<span class="c">$</span> echo $?
-<span class="y">4</span>   <span class="c"># 部分渠道失败，可仅重试失败渠道</span></div>
+          <p>使用 <code>--json</code> 时，结果输出到 stdout，进度和日志输出到 stderr，可直接交给 <code>jq</code> 等工具处理。以下是正式发布脚本，使用 --json 不会弹出确认，执行前请先取得授权。</p>
+<div class="code">rc=0
+apkpub publish --app com.example.app --apk ./apks/ \
+  --desc "修复启动闪退" --strict-preflight --json --no-progress \
+  &gt; result.json || rc=$?
+jq .summary result.json
+exit "$rc"</div>
         </div>
         <div class="mode-panel" role="tabpanel" id="p-agent" aria-labelledby="t-agent" hidden>
           <p><code>apkpub mcp</code> 以 stdio 方式启动 MCP Server，提供 describe、info、status、preflight、publish、history、doctor 七个工具。正式发布需用户确认并传入 confirmPublish: true。安装时会将 Skill 同步到 Claude、Cursor 等 Agent 的 skills 目录。</p>
@@ -444,30 +198,9 @@ footer{background:var(--board);color:var(--board-mute);border-top:1px solid var(
 }
 
 <span class="c">你：</span>将 ./apks 中的 2.1.5 发布到所有市场，先预检
-<span class="c">Agent →</span> <span class="y">apkpub_publish</span>({ app: "com.example.app", apk: "./apks", dryRun: true })</div>
+<span class="c">Agent →</span> <span class="y">apkpub_preflight</span>({ app: "com.example.app", apk: "./apks", desc: "修复启动闪退" })</div>
         </div>
       </div>
-    </div>
-  </section>
-
-  <!-- 退出码 -->
-  <section class="sec pipe">
-    <div class="wrap exit-grid">
-      <div>
-        <p class="sec-label reveal">退出码</p>
-        <h2 class="reveal">明确的退出码</h2>
-        <p class="sec-lead reveal">不同的失败原因对应不同的退出码，便于在流水线中分别处理。例如退出码为 4 时重试，为 3 时提示更新版本号。</p>
-      </div>
-      <table class="exit-table reveal">
-        <tbody>
-          <tr><td>0</td><td>全部成功</td></tr>
-          <tr><td>1</td><td>内部错误</td></tr>
-          <tr><td>2</td><td>参数或配置错误<small>INVALID_ARGUMENT</small></td></tr>
-          <tr><td>3</td><td>所有渠道均因版本号过低被拦截<small>VERSION_TOO_LOW</small></td></tr>
-          <tr><td>4</td><td>部分渠道失败<small>PARTIAL_FAILURE</small></td></tr>
-          <tr><td>5</td><td>全部失败<small>ALL_FAILED</small></td></tr>
-        </tbody>
-      </table>
     </div>
   </section>
 
@@ -475,31 +208,70 @@ footer{background:var(--board);color:var(--board-mute);border-top:1px solid var(
   <section class="sec" id="channels">
     <div class="wrap">
       <p class="sec-label reveal">渠道</p>
-      <h2 class="reveal">支持的渠道</h2>
+      <h2 class="reveal">渠道配置指南</h2>
+      <p class="sec-lead">首次运行 <code>apkpub init</code> 选择市场并填写凭证。已有配置用 <code>apkpub config ui com.example.app</code> 编辑。展开渠道查看字段和文件名示例。</p>
       <div class="chan-list reveal">
-        <div class="chan"><strong>华为</strong><code>huawei</code><span class="cred">client_id · client_secret</span><span class="tag">HUAWEI</span></div>
-        <div class="chan"><strong>荣耀</strong><code>honor</code><span class="cred">client_id · client_secret</span><span class="tag">HONOR</span></div>
-        <div class="chan"><strong>小米</strong><code>mi</code><span class="cred">account · publicKey · privateKey</span><span class="tag">MI</span></div>
-        <div class="chan"><strong>OPPO</strong><code>oppo</code><span class="cred">client_id · client_secret</span><span class="tag">OPPO</span></div>
-        <div class="chan"><strong>VIVO</strong><code>vivo</code><span class="cred">access_key · access_secret</span><span class="tag">VIVO</span></div>
-        <div class="chan"><strong>应用宝</strong><code>yyb</code><span class="cred">user_id · access_secret · app_id</span><span class="tag">YYB</span></div>
-        <div class="chan custom"><strong>自定义</strong><code>oss / http</code><span class="cred">阿里云 OSS（STS 鉴权）或任意 HTTP PUT / POST 上传地址，路径与下载链接通过模板配置</span><span class="tag">仅需配置</span></div>
+        <details id="guide-huawei">
+          <summary class="chan"><strong>华为</strong><code>huawei</code><span class="cred">client_id · client_secret</span></summary>
+          <p>使用华为 AppGallery Connect 的 Connect API 客户端 ID 和密钥。 目录模式示例 <code>app-HUAWEI.apk</code>。</p>
+        </details>
+        <details id="guide-honor">
+          <summary class="chan"><strong>荣耀</strong><code>honor</code><span class="cred">client_id · client_secret</span></summary>
+          <p>使用荣耀开发者凭证中的客户端 ID 与密钥，检查账号是否有目标应用的发布权限。 目录模式示例 <code>app-HONOR.apk</code>。</p>
+        </details>
+        <details id="guide-mi">
+          <summary class="chan"><strong>小米</strong><code>mi</code><span class="cred">account · publicKey · privateKey</span></summary>
+          <p>填写小米开发者账号邮箱、公钥证书内容和私钥。不要把私钥写入仓库。 目录模式示例 <code>app-MI.apk</code>。</p>
+        </details>
+        <details id="guide-oppo">
+          <summary class="chan"><strong>OPPO</strong><code>oppo</code><span class="cred">client_id · client_secret</span></summary>
+          <p>填写 OPPO 服务端应用的 ID 和密钥，注意区分渠道应用 ID 和 Android 包名。 目录模式示例 <code>app-OPPO.apk</code>。</p>
+        </details>
+        <details id="guide-vivo">
+          <summary class="chan"><strong>VIVO</strong><code>vivo</code><span class="cred">access_key · access_secret</span></summary>
+          <p>填写 VIVO API 的 Access Key 和 Access Secret。 目录模式示例 <code>app-VIVO.apk</code>。</p>
+        </details>
+        <details id="guide-yyb">
+          <summary class="chan"><strong>应用宝</strong><code>yyb</code><span class="cred">user_id · access_secret · app_id</span></summary>
+          <p>首次上架须在后台手动完成。在腾讯应用开放平台的账号管理中开通 API 发布接口。使用主账号 user_id 和应用 app_id。仅含 64 位 so 的包需设置 apk64_only=true。 目录模式示例 <code>app-YYB.apk</code>。</p>
+        </details>
+        <details id="guide-custom">
+          <summary class="chan"><strong>自定义</strong><code>oss / http</code><span class="cred">阿里云 OSS 或 HTTP PUT / POST</span></summary>
+          <p>在应用配置中定义自定义渠道，配置上传地址、对象路径与下载链接模板。<a href="https://github.com/ChenLiheng/apkpub-cli#自定义渠道">查看配置示例 ↗</a></p>
+        </details>
       </div>
     </div>
   </section>
 
   <!-- 安全 -->
-  <section class="sec pipe">
-    <div class="wrap">
-      <p class="sec-label reveal">安全</p>
-      <h2 class="reveal">凭证与数据安全</h2>
-      <div class="safe reveal">
+  <section class="sec pipe" id="faq">
+    <div class="wrap pipe-grid">
+      <h2>常见问题</h2>
+      <div>
+        <details><summary>预检通过就一定能发布吗？</summary><p>预检只检查当时的文件、配置和可查询的市场状态。实际上传、提交或审核仍可能失败。自定义渠道的预检不会测试远端写入权限。</p></details>
+        <details><summary>如何检查渠道凭证？</summary><p>把示例包名换成实际包名，运行 <code>apkpub doctor --app com.example.app</code>。确认启用的渠道和环境变量都正确。</p></details>
+        <details><summary>部分失败或中途中断，怎么办？</summary><p>在原机器运行 <code>apkpub history --app com.example.app --json</code>。确认任务已完成，核实失败原因后按任务 ID 重试。遇到 unknown 请先查市场后台，禁止直接重发。<a href="https://github.com/ChenLiheng/apkpub-cli#失败恢复">查看恢复步骤 ↗</a></p></details>
+        <details><summary>CI 如何判断发布结果？</summary>      <table class="exit-table">
+        <tbody>
+          <tr><td>0</td><td>全部成功</td></tr>
+          <tr><td>1</td><td>内部错误</td></tr>
+          <tr><td>2</td><td>参数或配置错误<small>INVALID_ARGUMENT</small></td></tr>
+          <tr><td>3</td><td>所有渠道均因版本号过低被拦截<small>VERSION_TOO_LOW</small></td></tr>
+          <tr><td>4</td><td>部分成功，其余失败或结果未知，也包括部分查询失败</td></tr>
+          <tr><td>5</td><td>无成功且有失败或未知（退出码 3 除外），或体检未通过</td></tr>
+          <tr><td>130</td><td>取消确认或强制中断</td></tr>
+        </tbody>
+      </table></details>
+        <details><summary>如何保护凭证与数据？</summary>
+      <div class="safe">
         <div><h3>凭证加密存储</h3><p>支持环境变量 <code>${ENV}</code>、系统 Keychain，以及 AES-256-GCM 加密配置。</p></div>
         <div><h3>日志脱敏</h3><p>secret、token、privateKey 等字段在输出时自动替换为 <code>***REDACTED***</code>。</p></div>
         <div><h3>导出不含密钥</h3><p><code>config export</code> 默认移除敏感字段。</p></div>
         <div><h3>上传地址校验</h3><p>仅允许 http/https，拦截 localhost 与内网地址。</p></div>
         <div><h3>路径校验</h3><p>对象路径模板禁止使用 <code>..</code> 和绝对路径。</p></div>
         <div><h3>配置体检</h3><p><code>apkpub doctor</code> 逐个检查各渠道的配置与凭证。</p></div>
+      </div>
+        </details>
       </div>
     </div>
   </section>
@@ -508,12 +280,13 @@ footer{background:var(--board);color:var(--board-mute);border-top:1px solid var(
   <section class="end" id="start">
     <div class="wrap">
       <h2><em>三步</em>开始使用</h2>
+      <p>需要 Node.js 20 或更高版本。安装后初始化新应用，再替换示例包名和 APK 路径进行预检。</p>
       <div class="end-grid">
         <div class="end-card">
           <h3>命令行安装<button class="copy" data-target="c-manual">复制</button></h3>
 <pre id="c-manual">npm i -g apkpub-cli
 apkpub init
-apkpub publish --app com.example.app --apk ./app.apk --dry-run</pre>
+apkpub publish --app com.example.app --apk ./app.apk --desc "修复启动闪退" --dry-run</pre>
         </div>
         <div class="end-card">
           <h3>通过 Agent 安装<button class="copy" data-target="c-agent">复制提示词</button></h3>
@@ -528,6 +301,8 @@ apkpub publish --app com.example.app --apk ./app.apk --dry-run</pre>
   <div class="wrap foot">
     <span>apkpub-cli · Apache-2.0</span>
     <nav aria-label="页脚链接">
+      <a href="#faq">常见问题</a>
+      <a href="https://github.com/ChenLiheng/apkpub-cli/blob/main/LICENSE">许可证</a>
       <a href="https://github.com/ChenLiheng/apkpub-cli" target="_blank" rel="noreferrer">GitHub</a>
       <a href="https://www.npmjs.com/package/apkpub-cli" target="_blank" rel="noreferrer">npm</a>
       <a href="https://github.com/ChenLiheng/apkpub-cli/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">更新日志</a>
@@ -536,375 +311,7 @@ apkpub publish --app com.example.app --apk ./app.apk --dry-run</pre>
   </div>
 </footer>
 
-<script>
-(() => {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  /* ---------- 首屏背景：点阵 + 分流的数据包 ---------- */
-  (() => {
-    const cv = document.getElementById('heroBg');
-    const hero = cv.parentElement;
-    const ctx = cv.getContext('2d');
-    const G = 32;                       // 网格间距
-    let W = 0, H = 0, cols = 0, rows = 0, dpr = 1;
-    let packets = [];
-    const glow = new Map();             // 被经过的格点余辉
-    const mouse = { x: -999, y: -999 };
-    let running = false, raf = 0, lastSpawn = 0;
-
-    function resize() {
-      dpr = Math.min(devicePixelRatio || 1, 2);
-      W = hero.clientWidth; H = hero.clientHeight;
-      cv.width = W * dpr; cv.height = H * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      cols = Math.ceil(W / G) + 1; rows = Math.ceil(H / G) + 1;
-      if (!running) draw(0);
-    }
-
-    function spawn(x, y, gen) {
-      if (packets.length > 42) return;
-      packets.push({ x, y, dx: 1, dy: 0, gen, trail: [], turn: 0, speed: 1.6 + Math.random() * 1.4, life: 1 });
-    }
-
-    function step(p) {
-      p.x += p.dx * p.speed; p.y += p.dy * p.speed;
-      p.trail.push(p.x, p.y);
-      if (p.trail.length > 70) p.trail.splice(0, 2);
-      // 到达格点时决定：分流 / 转向 / 继续
-      const onX = Math.abs(p.x / G - Math.round(p.x / G)) * G < p.speed / 2 + .01;
-      const onY = Math.abs(p.y / G - Math.round(p.y / G)) * G < p.speed / 2 + .01;
-      if (onX && onY) {
-        const gx = Math.round(p.x / G), gy = Math.round(p.y / G);
-        p.x = gx * G; p.y = gy * G;
-        glow.set(gx + ',' + gy, 1);
-        if (p.dy !== 0) {                      // 竖直段走完，回到水平方向
-          if (--p.turn <= 0) { p.dx = 1; p.dy = 0; }
-        } else if (p.gen < 2 && gx > 2 && Math.random() < .09) {
-          // 一分为多：模拟一个包分发到多个渠道
-          const n = 1 + Math.floor(Math.random() * 2);
-          for (let k = 0; k < n; k++) {
-            const c = { x: p.x, y: p.y, dx: 0, dy: k % 2 ? -1 : 1, gen: p.gen + 1, trail: [], turn: 1 + Math.floor(Math.random() * 3), speed: p.speed, life: 1 };
-            if (packets.length < 42) packets.push(c);
-          }
-          p.gen++;
-        }
-      }
-      if (p.x > W + 40 || p.y < -40 || p.y > H + 40) p.life -= .04;
-    }
-
-    function draw(t) {
-      ctx.clearRect(0, 0, W, H);
-      // 点阵
-      for (let i = 0; i < cols; i++) {
-        for (let j = 0; j < rows; j++) {
-          const x = i * G, y = j * G;
-          const d = Math.hypot(x - mouse.x, y - mouse.y);
-          const near = Math.max(0, 1 - d / 160);
-          const g = glow.get(i + ',' + j) || 0;
-          if (g > 0) {
-            ctx.fillStyle = `rgba(242,183,5,${.25 + g * .75})`;
-            const r = 1.4 + g * 2;
-            ctx.fillRect(x - r, y - r, r * 2, r * 2);
-          } else {
-            ctx.fillStyle = `rgba(15,18,22,${.13 + near * .35})`;
-            const r = 1 + near * 1.2;
-            ctx.fillRect(x - r / 2, y - r / 2, r, r);
-          }
-        }
-      }
-      // 数据包轨迹
-      for (const p of packets) {
-        const tr = p.trail;
-        if (tr.length < 4) continue;
-        const grad = ctx.createLinearGradient(tr[0], tr[1], tr[tr.length - 2], tr[tr.length - 1]);
-        grad.addColorStop(0, 'rgba(242,183,5,0)');
-        grad.addColorStop(1, `rgba(242,183,5,${.85 * p.life})`);
-        ctx.strokeStyle = grad; ctx.lineWidth = 2; ctx.lineCap = 'square';
-        ctx.beginPath(); ctx.moveTo(tr[0], tr[1]);
-        for (let k = 2; k < tr.length; k += 2) ctx.lineTo(tr[k], tr[k + 1]);
-        ctx.stroke();
-        ctx.fillStyle = `rgba(15,18,22,${p.life})`;
-        ctx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5);
-      }
-    }
-
-    function loop(t) {
-      if (!running) return;
-      if (t - lastSpawn > 520) {
-        lastSpawn = t;
-        spawn(-G, (1 + Math.floor(Math.random() * (rows - 3))) * G, 0);
-      }
-      packets.forEach(step);
-      packets = packets.filter((p) => p.life > 0);
-      for (const [k, v] of glow) { const n = v - .012; n <= 0 ? glow.delete(k) : glow.set(k, n); }
-      draw(t);
-      raf = requestAnimationFrame(loop);
-    }
-
-    function start() { if (running || reduce) return; running = true; raf = requestAnimationFrame(loop); }
-    function stop() { running = false; cancelAnimationFrame(raf); }
-
-    hero.addEventListener('pointermove', (e) => {
-      const r = hero.getBoundingClientRect();
-      mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top;
-      if (!running) draw(0);
-    });
-    hero.addEventListener('pointerleave', () => { mouse.x = mouse.y = -999; if (!running) draw(0); });
-    new ResizeObserver(resize).observe(hero);
-    let inView = false;
-    new IntersectionObserver(([e]) => { inView = e.isIntersecting; inView ? start() : stop(); }).observe(hero);
-    document.addEventListener('visibilitychange', () => (document.hidden || !inView ? stop() : start()));
-    resize();
-  })();
-
-  /* 导航阴影 */
-  const nav = document.getElementById('nav');
-  addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 8), { passive: true });
-
-  /* 复制按钮 */
-  document.querySelectorAll('.copy').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const text = btn.dataset.text || document.getElementById(btn.dataset.target)?.innerText.trim();
-      if (!text) return;
-      const old = btn.textContent;
-      try { await navigator.clipboard.writeText(text); btn.textContent = '已复制'; btn.classList.add('done'); }
-      catch { btn.textContent = '复制失败'; }
-      setTimeout(() => { btn.textContent = old; btn.classList.remove('done'); }, 1400);
-    });
-  });
-
-  /* 首屏安装方式切换 */
-  const INST = {
-    npm: { show: 'npm i -g apkpub-cli', copy: 'npm i -g apkpub-cli' },
-    pnpm: { show: 'pnpm add -g apkpub-cli', copy: 'pnpm add -g apkpub-cli' },
-    agent: { show: '复制安装提示词，发送给 Agent', copy: '帮我安装并配置 apkpub-cli：确认 Node.js ≥ 20，全局安装 apkpub-cli，运行 apkpub describe --json 验证可用；如果你支持 MCP，添加 stdio server（command: apkpub, args: ["mcp"]）；最后告诉我 apkpub init 和 apkpub publish 怎么用。' },
-  };
-  const instTabs = [...document.querySelectorAll('.inst-tab')];
-  const instCmd = document.getElementById('instCmd');
-  const instCopy = document.getElementById('instCopy');
-  instTabs.forEach((t) => t.addEventListener('click', () => {
-    instTabs.forEach((x) => x.setAttribute('aria-selected', x === t));
-    const v = INST[t.dataset.k];
-    instCmd.innerHTML = (t.dataset.k === 'agent' ? '<span class="p">›</span> ' : '<span class="p">$</span> ') + v.show;
-    instCopy.dataset.text = v.copy;
-  }));
-
-  /* 看板随滚动由倾斜放平 */
-  const tiltBoard = document.querySelector('.board-wrap .board');
-  if (!reduce && tiltBoard) {
-    const MAX = 16;
-    const onTilt = () => {
-      const r = tiltBoard.getBoundingClientRect();
-      // 看板顶部从视口底部升到视口 25% 处的过程中，倾角从 MAX 降到 0
-      const t = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight * 0.75)));
-      tiltBoard.style.setProperty('--tilt', (MAX * (1 - t)).toFixed(2) + 'deg');
-    };
-    addEventListener('scroll', onTilt, { passive: true });
-    addEventListener('resize', onTilt);
-    onTilt();
-  }
-
-  /* 滚动显现 */
-  const io = new IntersectionObserver((es) => es.forEach((e) => {
-    if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
-  }), { threshold: .15 });
-  document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
-
-  /* 发布链路：随滚动点亮 */
-  const steps = [...document.querySelectorAll('.step')];
-  const fill = document.getElementById('fill');
-  const list = document.getElementById('steps');
-  function onPipe() {
-    const mark = innerHeight * 0.6;
-    let lastTop = 0;
-    steps.forEach((s) => {
-      const r = s.getBoundingClientRect();
-      const lit = r.top + 20 < mark;
-      s.classList.toggle('lit', lit);
-      if (lit) lastTop = s.offsetTop + 20;
-    });
-    fill.style.height = Math.max(0, lastTop - 10) + 'px';
-  }
-  addEventListener('scroll', onPipe, { passive: true });
-  addEventListener('resize', onPipe);
-  onPipe();
-
-  /* 三种用法切换 */
-  const tabs = [...document.querySelectorAll('.mode-tab')];
-  function activate(name, focus) {
-    tabs.forEach((t) => {
-      const on = t.dataset.tab === name;
-      t.setAttribute('aria-selected', on);
-      t.tabIndex = on ? 0 : -1;
-      if (on && focus) t.focus();
-      const p = document.getElementById('p-' + t.dataset.tab);
-      p.hidden = !on; p.classList.toggle('active', on);
-    });
-  }
-  tabs.forEach((t, i) => {
-    t.addEventListener('click', () => activate(t.dataset.tab));
-    t.addEventListener('keydown', (e) => {
-      const k = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-      if (!k) return;
-      e.preventDefault();
-      activate(tabs[(i + k + tabs.length) % tabs.length].dataset.tab, true);
-    });
-  });
-
-  /* ---------- 发布看板演示 ---------- */
-  const PRE = ['parseApk', 'checkPackage', 'getMarketState', 'checkVersion'];
-  const CH = [
-    { id: 'huawei', label: '华为', from: 214, speed: 1.0,  steps: [...PRE, 'getToken', 'getAppId', 'getUploadUrl', 'uploading', 'bindApk', 'updateDesc', 'submit'] },
-    { id: 'honor',  label: '荣耀', from: 214, speed: 0.85, steps: [...PRE, 'getToken', 'getAppId', 'getUploadUrl', 'uploading', 'bindApk', 'waitCompile', 'updateDesc', 'submit'] },
-    { id: 'mi',     label: '小米', from: 213, speed: 1.25, steps: [...PRE, 'getAppInfo', 'uploading'] },
-    { id: 'oppo',   label: 'OPPO', from: 214, speed: 1.05, steps: [...PRE, 'getToken', 'getAppInfo', 'getUploadUrl', 'uploading', 'submit'], fail: true },
-    { id: 'vivo',   label: 'VIVO', from: 212, speed: 1.15, steps: [...PRE, 'getToken', 'getAppInfo', 'uploading', 'submit'] },
-  ];
-  const lanesEl = document.getElementById('lanes');
-  const termEl = document.getElementById('term');
-  const sumEl = document.getElementById('sum');
-  const clockEl = document.getElementById('clock');
-  const CMD = 'apkpub publish --app com.example.app --apk ./apks/ --channels huawei,honor,mi,oppo,vivo --desc "修复已知问题" --yes';
-  const GLYPHS = '排队鉴权上传提交审核重试完成校验▮▯';
-
-  lanesEl.innerHTML = CH.map((c) => `
-    <li class="lane" data-id="${c.id}">
-      <span class="lane-name"><strong>${c.label}</strong><span>${c.id}</span></span>
-      <span class="lane-ver">${c.from} → <em>215</em></span>
-      <span class="lane-step">—</span>
-      <span class="bar"><i></i></span>
-      <span class="flap">排队</span>
-    </li>`).join('');
-  const rows = Object.fromEntries(CH.map((c) => {
-    const el = lanesEl.querySelector(`[data-id="${c.id}"]`);
-    return [c.id, { el, step: el.querySelector('.lane-step'), bar: el.querySelector('.bar i'), flap: el.querySelector('.flap') }];
-  }));
-
-  let timers = [];
-  let runId = 0;
-  const wait = (ms, id) => new Promise((res, rej) => {
-    const t = setTimeout(() => (id === runId ? res() : rej('stale')), ms);
-    timers.push(t);
-  });
-
-  function setFlap(row, text, tone) {
-    if (row.flap.dataset.v === text) return;
-    row.flap.dataset.v = text;
-    row.flap.className = 'flap' + (tone ? ' ' + tone : '');
-    if (reduce) { row.flap.textContent = text; return; }
-    let n = 0;
-    const iv = setInterval(() => {
-      n++;
-      if (n > 6) { clearInterval(iv); row.flap.textContent = text; return; }
-      row.flap.textContent = [...text].map(() => GLYPHS[Math.floor(Math.random() * GLYPHS.length)]).join('');
-    }, 45);
-  }
-
-  async function runLane(c, id) {
-    const r = rows[c.id];
-    const total = c.steps.length;
-    await wait(200 + Math.random() * 300, id);
-    r.el.classList.add('active');
-    let retried = false;
-    for (let i = 0; i < total; i++) {
-      const s = c.steps[i];
-      r.step.classList.remove('retry');
-      if (s === 'uploading') {
-        setFlap(r, '上传中', 'y');
-        for (let p = 0; p <= 100; p += 4 + Math.random() * 6) {
-          const pct = Math.min(100, Math.round(p));
-          r.step.textContent = `uploading ${pct}%`;
-          r.bar.style.transform = `scaleX(${(i + pct / 100) / total})`;
-          if (c.fail && !retried && pct > 55) {
-            retried = true;
-            r.step.textContent = 'NETWORK_ERROR · 重试 1/3';
-            r.step.classList.add('retry');
-            setFlap(r, '重试', 'r');
-            await wait(1300, id);
-            setFlap(r, '上传中', 'y');
-            p = 0;
-            continue;
-          }
-          await wait(110 / c.speed, id);
-        }
-      } else {
-        r.step.textContent = s;
-        if (i === 0) setFlap(r, '校验', 'y');
-        if (s === 'getToken' || s === 'getAppInfo') setFlap(r, '鉴权', 'y');
-        if (s === 'submit') setFlap(r, '提交', 'y');
-        r.bar.style.transform = `scaleX(${(i + 1) / total})`;
-        await wait((PRE.includes(s) ? 260 : 420) / c.speed, id);
-      }
-    }
-    r.bar.style.transform = 'scaleX(1)';
-    r.step.textContent = 'done';
-    r.el.classList.remove('active');
-    r.el.classList.add('ok');
-    setFlap(r, '已提交', 'g');
-  }
-
-  function reset() {
-    timers.forEach(clearTimeout); timers = [];
-    runId++;
-    Object.values(rows).forEach((r) => {
-      r.el.className = 'lane';
-      r.step.textContent = '—'; r.step.classList.remove('retry');
-      r.bar.style.transform = 'scaleX(0)';
-      r.flap.dataset.v = ''; r.flap.className = 'flap'; r.flap.textContent = '排队';
-    });
-    sumEl.classList.remove('show');
-    clockEl.textContent = '00:00.0';
-    return runId;
-  }
-
-  function finalState() {
-    reset();
-    termEl.innerHTML = `<span class="p">$</span> ${CMD}`;
-    Object.values(rows).forEach((r) => {
-      r.el.classList.add('ok'); r.step.textContent = 'done'; r.bar.style.transform = 'scaleX(1)';
-      r.flap.className = 'flap g'; r.flap.textContent = '已提交';
-    });
-    sumEl.innerHTML = `exit <b>0</b> · success 5 · failed 0 · skipped 0`;
-    sumEl.classList.add('show');
-  }
-
-  async function play() {
-    const id = reset();
-    termEl.innerHTML = '<span class="p">$</span> <span id="typed"></span><span class="caret"></span>';
-    const typed = document.getElementById('typed');
-    try {
-      await wait(500, id);
-      for (let i = 0; i < CMD.length; i += 2) {
-        typed.textContent = CMD.slice(0, i + 2);
-        await wait(18, id);
-      }
-      await wait(300, id);
-      termEl.querySelector('.caret').remove();
-      termEl.insertAdjacentHTML('beforeend', '\n<span class="note">✓ 已读取配置 · 已解析凭证 · 匹配到 5 个 APK · 并行数 5</span>');
-      const t0 = performance.now();
-      const tick = () => {
-        if (id !== runId) return;
-        const s = (performance.now() - t0) / 1000;
-        clockEl.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(1).padStart(4, '0')}`;
-        if (!sumEl.classList.contains('show')) requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-      await Promise.all(CH.map((c) => runLane(c, id)));
-      sumEl.innerHTML = `exit <b>0</b> · success 5 · failed 0 · skipped 0 · oppo 重试 1 次`;
-      sumEl.classList.add('show');
-    } catch (e) { if (e !== 'stale') throw e; }
-  }
-
-  document.getElementById('replay').addEventListener('click', () => (reduce ? finalState() : play()));
-
-  if (reduce) { finalState(); return; }
-  // 看板进入视口后开始播放
-  const board = document.querySelector('.board');
-  let started = false;
-  new IntersectionObserver(([e]) => {
-    if (e.isIntersecting && !started) { started = true; setTimeout(play, 700); }
-  }, { threshold: .35 }).observe(board);
-})();
-</script>
+<script src="./site.js"></script>
+<script src="./simulator.js"></script>
 </body>
 </html>
