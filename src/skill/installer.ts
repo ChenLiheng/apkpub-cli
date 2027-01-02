@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { constants, existsSync } from 'node:fs';
 import { copyFile, lstat, mkdir, readdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -183,11 +183,21 @@ async function isSymlink(filePath: string): Promise<boolean> {
   }
 }
 
+/** 检查整个相对路径，避免通过链接目录写入或清理外部文件 */
+async function hasLinkedPath(dir: string, relPath: string): Promise<boolean> {
+  let current = dir;
+  for (const part of relPath.split(/[\\/]/)) {
+    current = path.join(current, part);
+    if (await isSymlink(current)) return true;
+  }
+  return false;
+}
+
 /** 覆盖前备份：<file>.bak，已存在时追加时间戳 */
 async function backupFile(filePath: string): Promise<string> {
   let backup = `${filePath}.bak`;
   if (existsSync(backup)) backup = `${filePath}.${Date.now()}.bak`;
-  await copyFile(filePath, backup);
+  await copyFile(filePath, backup, constants.COPYFILE_EXCL);
   return backup;
 }
 
@@ -222,6 +232,9 @@ async function installToTarget(
   };
   if (!shouldInstall(target, options.all)) return result;
 
+  if (await isSymlink(dir) || await isSymlink(path.join(dir, MANIFEST_FILE))) {
+    throw new Error('无法同步符号链接指向的 skill 目录或清单');
+  }
   const existed = existsSync(dir);
   const manifest = existed ? await readManifest(dir) : undefined;
   let changed = false;
@@ -229,7 +242,7 @@ async function installToTarget(
   await mkdir(dir, { recursive: true });
   for (const [relPath, sourceHash] of Object.entries(sourceHashes)) {
     const dest = path.join(dir, relPath);
-    if (await isSymlink(dest)) {
+    if (await hasLinkedPath(dir, relPath)) {
       result.conflicts.push(relPath);
       continue;
     }
@@ -258,10 +271,14 @@ async function installToTarget(
   if (manifest) {
     for (const [relPath, managedHash] of Object.entries(manifest.files)) {
       if (relPath in sourceHashes) continue;
-      if (await isSymlink(path.join(dir, relPath))) continue;
+      if (await hasLinkedPath(dir, relPath)) {
+        result.conflicts.push(relPath);
+        continue;
+      }
       const destHash = await hashFile(path.join(dir, relPath));
       if (destHash === undefined) continue;
       if (destHash === managedHash || options.force) {
+        if (destHash !== managedHash) result.backups.push(await backupFile(path.join(dir, relPath)));
         await removeFileAndEmptyParents(dir, relPath);
         result.removed.push(relPath);
         changed = true;
@@ -271,9 +288,17 @@ async function installToTarget(
     }
   }
 
-  const versionChanged = manifest?.version !== options.version;
-  const nextManifest: SkillManifest = { name: SKILL_NAME, version: options.version, files: sourceHashes };
-  if (changed || versionChanged || !manifest) {
+  // 部分升级只登记已同步的文件，冲突项保留原基线，不接管用户新增的同名文件。
+  const files = { ...sourceHashes };
+  for (const relPath of result.conflicts) {
+    const previous = manifest?.files[relPath];
+    if (previous !== undefined) files[relPath] = previous;
+    else delete files[relPath];
+  }
+  const version = result.conflicts.length ? manifest?.version : options.version;
+  const nextManifest = { name: SKILL_NAME, version, files };
+  if (version !== undefined && (changed || version !== manifest?.version ||
+      JSON.stringify(files) !== JSON.stringify(manifest?.files))) {
     await writeFile(path.join(dir, MANIFEST_FILE), `${JSON.stringify(nextManifest, null, 2)}\n`);
   }
 
@@ -372,7 +397,7 @@ export async function uninstallSkill(
   const results: TargetUninstallResult[] = [];
   for (const target of options.targets ?? getDefaultTargets()) {
     const dir = skillDir(target);
-    if (!existsSync(dir)) continue;
+    if (!existsSync(dir) || await isSymlink(dir) || await isSymlink(path.join(dir, MANIFEST_FILE))) continue;
     const manifest = await readManifest(dir);
     if (!manifest) {
       results.push({ label: target.label, dir, removed: [], kept: [], unmanaged: true });
@@ -380,7 +405,7 @@ export async function uninstallSkill(
     }
     const result: TargetUninstallResult = { label: target.label, dir, removed: [], kept: [] };
     for (const [relPath, hash] of Object.entries(manifest.files)) {
-      if (await isSymlink(path.join(dir, relPath))) {
+      if (await hasLinkedPath(dir, relPath)) {
         result.kept.push(relPath);
         continue;
       }

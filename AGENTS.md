@@ -40,10 +40,11 @@ CI（`.github/workflows/ci.yml`）在 Node 20/22/24 三个版本上执行 `typec
 src/
 ├── bin/apkpub.ts        # CLI 入口，注册所有子命令（commander）
 ├── cli/                 # 各子命令的注册与参数解析（薄层，只做编排）
-│   ├── init / config / info / publish / status / channels / doctor / describe / mcp / skill
+│   ├── init / config / info / publish / status / history / channels / doctor / describe / mcp / skill
 ├── core/                # 编排核心（与具体渠道、UI 解耦）
 │   ├── Dispatcher.ts    # 多渠道并发分发编排器
 │   ├── TaskLauncher.ts  # 单渠道任务：选文件 → 解析 APK → 注入配置
+│   ├── history.ts       # 正式任务记录、渠道锁与重试资格
 │   ├── preflight.ts     # 发布输入校验（CLI 与 MCP 共用）
 │   ├── inspect.ts       # status / doctor 的逐渠道查询与体检（CLI 与 MCP 共用）
 │   ├── versionCheck.ts  # 包名匹配 / 版本号校验
@@ -118,7 +119,7 @@ interface Channel {
 1. 新建 `src/channels/<name>/index.ts`，用 `zod` 定义 `credSchema`，导出符合 `Channel` 接口的对象。
 2. 上传流程参照 `huawei/index.ts`：每个网络步骤用 `createHttpClient()`，关键步骤包 `withRetry`，每步调用 `ctx.onProgress({ step })`，失败抛 `ApkpubError`（带 `channel` / `step` / `retryable`）。
 3. 在 `channels/registry.ts` 的 `BUILTIN_MARKET_CHANNELS` 数组中注册，并在 `MARKET_CREDENTIALS` 中补充凭证字段（供 `describe` 与 `init` 向导使用）。
-4. 在 `cli/describe.ts` 的 `COMMANDS`（如涉及）与 README 渠道表中同步补充。
+4. 在 `cli/descriptor.ts` 的 `COMMANDS`（如涉及）与 README 渠道表中同步补充。
 5. 为签名 / 工具逻辑补充 `*.test.ts`（参照 `signers/*.test.ts`），用 `nock` mock HTTP。
 
 > 自定义渠道无需写新文件：通过配置 `type: 'custom'` + `uploadType: 'oss'|'http'`，由 `channels/custom/` 的 `createCustomChannel` 动态生成。
@@ -142,8 +143,9 @@ interface Channel {
 | 1    | 内部错误                                        |
 | 2    | 参数/配置错误                                   |
 | 3    | 版本校验失败（全部因 `VERSION_TOO_LOW` 失败时） |
-| 4    | 部分渠道失败                                    |
-| 5    | 全部失败                                        |
+| 4    | 部分成功且有失败或未知，或部分查询失败          |
+| 5    | 无成功且有失败或未知（退出码 3 除外），或体检未通过 |
+| 130 | 取消确认或强制中断 |
 
 ## 9. 安全约束（修改时必须保持）
 
@@ -154,10 +156,11 @@ interface Channel {
 
 ## 10. Agent / MCP 集成
 
-- `apkpub describe --json`：输出命令、渠道、退出码、`publishResult` JSON schema 的机器可读自描述（`cli/describe.ts`）。Agent 应先调用它进行能力发现。
-- `apkpub mcp`：以 stdio 启动 MCP Server（`mcp/server.ts`），暴露 4 个工具：`apkpub_info` / `apkpub_status` / `apkpub_publish` / `apkpub_doctor`。MCP 工具复用 `core/` 与 `channels/`，与 CLI 同源。
-- 新增 CLI 能力若希望对 Agent 可见，需同步在 `describe.ts` 与 `mcp/server.ts` 注册。
-- `skills/using-apkpub-cli/` 是随包发布的 Agent skill。CLI 行为（参数、输出结构、退出码、错误码）变化时要同步更新它。它通过 postinstall（`scripts/install-skill.mjs` → `apkpub skill install`）以及 CLI 启动时的版本检查（`autoSyncSkill`）同步到用户的 Agent 目录，版本号取自 `package.json`。
+- `apkpub describe --json`：输出命令、渠道、退出码、`publishResult` JSON schema 的机器可读自描述（`cli/descriptor.ts`）。Agent 应先调用它进行能力发现。
+- `apkpub mcp`：以 stdio 启动 MCP Server（`mcp/server.ts`），暴露 7 个工具：`apkpub_describe` / `apkpub_history` / `apkpub_preflight` / `apkpub_info` / `apkpub_status` / `apkpub_publish` / `apkpub_doctor`。MCP 工具复用 `core/` 与 `channels/`，与 CLI 同源。
+- 正式发布前先用 `apkpub_preflight` 预检并取得用户确认，MCP 正式调用须传 `confirmPublish: true`。严格预检阻断不上传。中断后先查历史，`unknown` 禁止直接重发。
+- 新增 CLI 能力若希望对 Agent 可见，需同步在 `descriptor.ts` 与 `mcp/server.ts` 注册。
+- `skills/using-apkpub-cli/` 是随包发布的 Agent skill。CLI 行为（参数、输出结构、退出码、错误码）变化时要同步更新它。它通过 postinstall（`scripts/install-skill.mjs` → `apkpub skill install`）以及 CLI 启动时的版本检查（`autoSyncSkill`）同步到用户的 Agent 目录，版本号取自 `package.json`。同步更新主流程和 `references/`，用 `src/skill/contract.test.ts` 核对命令、工具和结果字段。
 
 ## 11. 编码规范约定
 

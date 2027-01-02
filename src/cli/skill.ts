@@ -22,17 +22,17 @@ function envFlag(name: string): boolean {
 
 /** 把安装结果写成人类可读的 stderr 文本 */
 function reportInstall(results: TargetInstallResult[], quiet: boolean): void {
-  const touched = results.filter((r) => r.action === 'installed' || r.action === 'updated');
+  const touched = results.filter((r) => !r.conflicts.length && (r.action === 'installed' || r.action === 'updated'));
   if (touched.length > 0) {
     process.stderr.write(`[apkpub] 已同步 skill "${SKILL_NAME}" (v${PACKAGE_VERSION}) 到:\n`);
     for (const r of touched) process.stderr.write(`  - ${r.dir}\n`);
-  } else if (!quiet) {
+  } else if (!quiet && results.some((r) => r.action === 'unchanged') && results.every((r) => !r.error && !r.conflicts.length)) {
     process.stderr.write(`[apkpub] skill "${SKILL_NAME}" 已是最新 (v${PACKAGE_VERSION})\n`);
   }
   for (const r of results) {
     for (const file of r.conflicts) {
       process.stderr.write(
-        pc.yellow(`[apkpub] ${r.dir}/${file} 已被修改，未覆盖；运行 apkpub skill install --force 覆盖（会先备份）\n`),
+        pc.yellow(`[apkpub] ${r.dir}/${file} 存在冲突，已保留。检查符号链接或本地修改，确认后可用 apkpub skill install --force 备份并替换普通文件\n`),
       );
     }
     for (const backup of r.backups) process.stderr.write(pc.dim(`[apkpub] 已备份原文件: ${backup}\n`));

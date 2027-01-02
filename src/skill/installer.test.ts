@@ -94,6 +94,44 @@ describe('installSkill', () => {
     expect(readFileSync(forced.backups[0], 'utf8')).toBe('用户改过');
   });
 
+  it('部分升级保留冲突基线，恢复原文件后可自动完成升级', async () => {
+    const options = { version: '1', targets: [target], sourceDir: source };
+    await installSkill(options);
+    const original = JSON.parse(read(MANIFEST_FILE));
+    writeFileSync(path.join(dest, 'SKILL.md'), '用户修改');
+    writeFileSync(path.join(dest, 'extra.md'), '用户新增');
+    writeSource({ 'SKILL.md': 'v2', 'references/a.md': 'a2', 'extra.md': '新版' });
+    const upgrade = { ...options, version: '2' };
+    const [result] = await installSkill(upgrade);
+    expect(result.conflicts).toEqual(['SKILL.md', 'extra.md']);
+    expect(read('references/a.md')).toBe('a2');
+    const partial = JSON.parse(read(MANIFEST_FILE));
+    expect(partial.version).toBe('1');
+    expect(partial.files['SKILL.md']).toBe(original.files['SKILL.md']);
+    expect(partial.files['references/a.md']).not.toBe(original.files['references/a.md']);
+    expect(partial.files['extra.md']).toBeUndefined();
+    expect(await needsSkillSync('2', [target])).toBe(true);
+    expect((await installSkill(upgrade))[0].conflicts).toEqual(result.conflicts);
+    writeFileSync(path.join(dest, 'SKILL.md'), 'v1');
+    writeFileSync(path.join(dest, 'extra.md'), '新版');
+    expect((await installSkill(upgrade))[0].conflicts).toEqual([]);
+    expect(read('SKILL.md')).toBe('v2');
+    expect(await needsSkillSync('2', [target])).toBe(false);
+    expect(JSON.parse(read(MANIFEST_FILE)).files['extra.md']).toBeDefined();
+  });
+
+  it('新版移除的本地修改文件在强制清理前备份', async () => {
+    const options = { version: '1', targets: [target], sourceDir: source };
+    await installSkill(options);
+    writeFileSync(path.join(dest, 'references/a.md'), '保留');
+    writeSource({ 'SKILL.md': 'v2' });
+    const upgrade = { ...options, version: '2' };
+    expect((await installSkill(upgrade))[0].conflicts).toEqual(['references/a.md']);
+    expect((await getSkillStatus([target]))[0].modified).toEqual(['references/a.md']);
+    await installSkill({ ...upgrade, force: true });
+    expect(read('references/a.md.bak')).toBe('保留');
+  });
+
   it('旧版安装（无清单）：备份后覆盖，不动其他文件', async () => {
     mkdirSync(path.join(dest, 'scripts'), { recursive: true });
     writeFileSync(path.join(dest, 'SKILL.md'), '旧版内容');
@@ -181,6 +219,18 @@ describe('清单路径安全', () => {
     writeFileSync(manifestPath, JSON.stringify(manifest));
     await uninstallSkill({ targets: [target], force: true });
     expect(existsSync(outside)).toBe(true);
+  });
+
+  it('引用目录为符号链接时跳过安装和卸载', async () => {
+    const options = { version: '1', targets: [target], sourceDir: source };
+    await installSkill(options);
+    rmSync(path.join(dest, 'references'), { recursive: true });
+    symlinkSync(root, path.join(dest, 'references'), 'dir');
+    writeFileSync(path.join(root, 'a.md'), '外部文件');
+    const [result] = await installSkill({ ...options, version: '2', force: true });
+    expect(result.conflicts).toEqual(['references/a.md']);
+    await uninstallSkill({ targets: [target], force: true });
+    expect(readFileSync(path.join(root, 'a.md'), 'utf8')).toBe('外部文件');
   });
 
   it('目标文件是符号链接时不覆盖链接指向的文件', async () => {
